@@ -45,6 +45,15 @@
     viz.contentWindow.postMessage({ deSaved: answer }, '*');
   });
 
+  // ---------- Visualizer: artists of a Spotify track (only the desktop program can read them) ----------
+  window.addEventListener('message', async e => {
+    const r = e.source === viz.contentWindow && e.data && e.data.deSpotify;
+    if (!r) return;
+    let artist = '';
+    try { artist = window.dracula ? await window.dracula.spotifyArtist(r.track) : ''; } catch (x) { }
+    viz.contentWindow.postMessage({ deSpotifyArtist: { id: r.id, artist } }, '*');
+  });
+
   // ---------- Saving an edited video ----------
   $('resDl').addEventListener('click', async e => {
     const a = $('resDl');

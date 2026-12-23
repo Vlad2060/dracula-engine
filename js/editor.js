@@ -2,6 +2,9 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const TR = s => (window.I18N ? window.I18N.tr(s) : s);
+  // File names are shown as they are; only the names of the built-in demo are translated
+  const DEMO_NAME = /^Демо(-трек 128 BPM| \d+\.png)$/;
+  const showName = s => (window.I18N && !DEMO_NAME.test(s) ? window.I18N.keep(s) : s);
   const cv = $('pv'), g = cv.getContext('2d');
   const wv = $('wave'), wg = wv.getContext('2d');
 
@@ -298,7 +301,7 @@
       } else throw new Error('type');
     } catch (e) {
       console.error(e);
-      toast('Не вдалося прочитати файл: ' + file.name);
+      toast('Не вдалося прочитати файл: ' + showName(file.name));
     }
   }
 
@@ -328,7 +331,7 @@
     S.full = buf; S.name = name;
     S.clipLen = Math.min(CLIP_DEFAULT, buf.duration); S.clipStart = 0;
     S.fullPeaks = computePeaks(buf, 1200);
-    $('audioName').textContent = name;
+    $('audioName').textContent = showName(name);
     applyExcerpt(skipRebuild);
   }
 
@@ -371,8 +374,8 @@
       const img = document.createElement('img'); img.src = m.thumb; img.alt = '';
       const ix = document.createElement('span'); ix.className = 'ix'; ix.textContent = i + 1;
       const kind = document.createElement('span'); kind.className = 'kind'; kind.textContent = m.kind === 'video' ? 'відео' : 'фото';
-      const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = m.name;
-      const rm = document.createElement('button'); rm.className = 'rm'; rm.textContent = '×'; rm.setAttribute('aria-label', 'Прибрати ' + m.name);
+      const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = showName(m.name);
+      const rm = document.createElement('button'); rm.className = 'rm'; rm.textContent = '×'; rm.setAttribute('aria-label', 'Прибрати ' + showName(m.name));
       rm.addEventListener('click', ev => { ev.stopPropagation(); removeMedia(m.id); });
       d.append(img, ix, kind, nm, rm);
       d.addEventListener('dragstart', ev => {
@@ -1081,7 +1084,7 @@
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'fm' + (F.m && F.m.id === m.id ? ' on' : '');
       const im = document.createElement('img'); im.src = m.thumb; im.alt = '';
-      const t = document.createElement('span'); t.textContent = m.name;
+      const t = document.createElement('span'); t.textContent = showName(m.name);
       b.append(im, t);
       b.addEventListener('click', () => { F.start = 0; fragSetMedia(m); });
       box.appendChild(b);

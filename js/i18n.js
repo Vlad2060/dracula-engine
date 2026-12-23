@@ -2,6 +2,8 @@
 // The interface is written in Ukrainian; this file translates texts (also the ones created later by scripts).
 (() => {
   'use strict';
+  // To add a language: put it at the end of LANGS here and in viz/lang.js, then add its text as the next
+  // value in each row of both files. A row without that value shows English until it is translated.
   const LANGS = { uk: 'Українська', en: 'English', pl: 'Polski', ru: 'Русский', ro: 'Moldovenească' };
   // [uk, en, pl, ru, ro]
   const T = [
@@ -9,6 +11,7 @@
     ['Монтаж', 'Editor', 'Montaż', 'Монтаж', 'Montaj'],
     ['Візуалізатор', 'Visualizer', 'Wizualizator', 'Визуализатор', 'Vizualizator'],
     ['ШІ-картинки', 'AI images', 'Obrazy AI', 'ИИ-картинки', 'Imagini AI'],
+    ['ШІ-картинка', 'AI image', 'Obraz AI', 'ИИ-картинка', 'Imagine AI'],
     ['Показати заставку', 'Show intro', 'Pokaż intro', 'Показать заставку', 'Arată intro'],
     ['Світла тема', 'Light theme', 'Jasny motyw', 'Светлая тема', 'Temă luminoasă'],
     ['Темна тема', 'Dark theme', 'Ciemny motyw', 'Тёмная тема', 'Temă întunecată'],
@@ -22,7 +25,7 @@
     ['Удари в звуці', 'Beats in audio', 'Uderzenia w dźwięku', 'Удары в звуке', 'Bătăi în sunet'],
     ['Рівна сітка BPM', 'Even BPM grid', 'Równa siatka BPM', 'Ровная сетка BPM', 'Grilă BPM egală'],
     ['Зміна кадру', 'Frame change', 'Zmiana klatki', 'Смена кадра', 'Schimbare cadru'],
-    ['Кожен', 'Every', 'Co', 'Каждый', 'Fiecare'],
+    ['Кожен', 'Every', 'Każde', 'Каждый', 'Fiecare'],
     ['Кожен 2-й', 'Every 2nd', 'Co 2.', 'Каждый 2-й', 'La al 2-lea'],
     ['Кожен 4-й', 'Every 4th', 'Co 4.', 'Каждый 4-й', 'La al 4-lea'],
     ['Кожен 8-й', 'Every 8th', 'Co 8.', 'Каждый 8-й', 'La al 8-lea'],
@@ -171,16 +174,20 @@
     ['Не вдалося розпакувати:', 'Could not unpack:', 'Nie udało się rozpakować:', 'Не удалось распаковать:', 'Nu s-a putut dezarhiva:'],
     ['У розпакованому архіві немає sd-cli.exe', 'There is no sd-cli.exe in the unpacked archive', 'W rozpakowanym archiwum nie ma sd-cli.exe', 'В распакованном архиве нет sd-cli.exe', 'Nu există sd-cli.exe în arhiva dezarhivată'],
     ['Не знайшов збірку для Windows у релізі', 'Could not find a Windows build in release', 'Nie znalazłem wersji dla Windows w wydaniu', 'Не нашёл сборку для Windows в релизе', 'Nu am găsit o versiune Windows în release'],
+    ['Не знайшов модель Q4 у', 'Could not find a Q4 model in', 'Nie znalazłem modelu Q4 w', 'Не нашёл модель Q4 в', 'Nu am găsit un model Q4 în'],
     ['Забагато перенаправлень', 'Too many redirects', 'Zbyt wiele przekierowań', 'Слишком много перенаправлений', 'Prea multe redirecționări'],
     ['Обірвалось завантаження', 'Download was interrupted', 'Pobieranie zostało przerwane', 'Оборвалась загрузка', 'Descărcarea s-a întrerupt'],
     ['натисни «Встановити» ще раз: докачає', 'press “Install” again: it will resume', 'naciśnij „Zainstaluj” ponownie: wznowi', 'нажми «Установить» ещё раз: докачает', 'apasă din nou „Instalează”: va continua']
   ];
-  const IDX = { uk: 0, en: 1, pl: 2, ru: 3, ro: 4 };
+  const IDX = Object.fromEntries(Object.keys(LANGS).map((l, i) => [l, i]));
+  // Names of the person's own files come wrapped in this invisible mark and are never translated
+  const MARK = '\u2063', KEPT = /(\u2063[^\u2063]*\u2063)/;
+  const keep = s => MARK + s + MARK;
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const maps = {}, regs = {};
   function build(l) {
     const i = IDX[l], m = new Map();
-    T.forEach(r => { if (!m.has(r[0])) m.set(r[0], r[i]); });
+    T.forEach(r => { if (!m.has(r[0])) m.set(r[0], r[i] ?? r[1]); });
     maps[l] = m;
     const keys = [...m.keys()].sort((a, b) => b.length - a.length);
     regs[l] = new RegExp('(?<![\\p{L}\\d])(?:' + keys.map(esc).join('|') + ')(?![\\p{L}\\d])', 'gu');
@@ -192,6 +199,7 @@
   if (!IDX.hasOwnProperty(lang)) lang = 'uk';
 
   function tr(s) {
+    if (s && s.includes(MARK)) return s.split(KEPT).map(p => p.startsWith(MARK) ? p.slice(1, -1) : tr(p)).join('');
     if (lang === 'uk' || !s || !/[А-Яа-яІіЇїЄєҐґ]/.test(s)) return s;
     const m = maps[lang], t = s.trim();
     if (m.has(t)) return s.replace(t, m.get(t));
@@ -252,6 +260,6 @@
     mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
     apply();
   }
-  window.I18N = { tr, setLang, get lang() { return lang; } };
+  window.I18N = { tr, keep, setLang, get lang() { return lang; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

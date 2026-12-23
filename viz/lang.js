@@ -2,6 +2,7 @@
    T(text, ...values) translates; put(element, text or function, ...values) also remembers it,
    so the text changes by itself when the language does. */
 {
+  // How to add a language: see the top of js/i18n.js
   const LANGS = { uk: 'Українська', en: 'English', pl: 'Polski', ru: 'Русский', ro: 'Moldovenească' };
   // [uk, en, pl, ru, ro]
   const ROWS = [
@@ -103,14 +104,14 @@
     ['Цей застосунок не вміє зберігати файли. Відкрий сторінку в браузері.', 'This app cannot save files. Open the page in a browser.', 'Ta aplikacja nie potrafi zapisywać plików. Otwórz stronę w przeglądarce.', 'Это приложение не умеет сохранять файлы. Открой страницу в браузере.', 'Această aplicație nu poate salva fișiere. Deschide pagina în browser.'],
     ['Не вдалося зберегти. Спробуй ще раз.', 'Could not save. Try again.', 'Nie udało się zapisać. Spróbuj ponownie.', 'Не удалось сохранить. Попробуй ещё раз.', 'Nu s-a putut salva. Încearcă din nou.']
   ];
-  const IDX = { uk: 0, en: 1, pl: 2, ru: 3, ro: 4 }, MAP = new Map(ROWS.map(r => [r[0], r]));
+  const IDX = Object.fromEntries(Object.keys(LANGS).map((l, i) => [l, i])), MAP = new Map(ROWS.map(r => [r[0], r]));
   const ATTRS = ['aria-label', 'placeholder', 'title'];
   const inside = /^#in-(\w+)/.exec(location.hash);
   let lang = 'uk';
   if (inside) lang = inside[1]; else try { lang = localStorage.getItem('de-lang') || 'uk'; } catch (e) { }
-  if (!IDX[lang]) lang = 'uk';
+  if (!Object.hasOwn(IDX, lang)) lang = 'uk';
 
-  const T = (s, ...v) => (MAP.get(s)?.[IDX[lang]] ?? s).replace(/\{(\d)\}/g, (_, i) => v[i]);
+  const T = (s, ...v) => (MAP.get(s)?.[IDX[lang]] ?? MAP.get(s)?.[1] ?? s).replace(/\{(\d)\}/g, (_, i) => v[i]);
   const put = (el, s, ...v) => { const f = typeof s === 'function' ? s : () => T(s, ...v); el.textContent = f(); if (el.firstChild) el.firstChild._t = f; };
 
   /* finds the fixed texts of the page and shows everything in the current language */

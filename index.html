@@ -51,8 +51,8 @@
           <div class="row">
             <span class="lbl">Де різати</span>
             <div class="seg-btns" id="modeBtns">
-              <button data-mode="onset" class="on">Удари в звуці</button>
-              <button data-mode="grid">Рівна сітка BPM</button>
+              <button data-mode="beat" class="on">У біт</button>
+              <button data-mode="onset">Удари в звуці</button>
             </div>
           </div>
           <div class="row">
@@ -62,6 +62,13 @@
               <button data-every="2" class="on">Кожен 2-й</button>
               <button data-every="4">Кожен 4-й</button>
               <button data-every="8">Кожен 8-й</button>
+            </div>
+          </div>
+          <div class="row">
+            <span class="lbl" title="Якщо програма рахує не з того удару, посунь зміну кадрів на пів удару">Посунути біт</span>
+            <div class="seg-btns">
+              <button id="beatBack" aria-label="На пів удару раніше">◀ ½</button>
+              <button id="beatNext" aria-label="На пів удару пізніше">½ ▶</button>
             </div>
           </div>
           <div class="row">
@@ -300,6 +307,8 @@
 <div id="progress" class="progress hidden"><div class="progress-box"><div id="progressTxt">Експорт…</div><div class="pbar"><i id="progressBar"></i></div><div class="muted" id="progressNote">Не згортай вікно, поки йде запис</div><button class="btn" id="btnExportCancel">Скасувати</button></div></div>
 
 <script src="viz/save.js"></script>
+<script src="viz/react.js"></script>
+<script src="js/beat.js"></script>
 <script src="js/editor.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/app.js"></script>

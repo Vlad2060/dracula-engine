@@ -11,8 +11,8 @@
   let AC = null, gain = null, dest = null;
 
   const S = {
-    audio: null, name: '', peaks: null, flux: null, bpm: 0,
-    onsets: [], grid: [], beats: [], cuts: [], assign: [],
+    audio: null, name: '', peaks: null, song: null, react: null,
+    beats: [], cuts: [], assign: [],
     media: [], nid: 1,
     playing: false, t0: 0, offset: 0, src: null,
     exporting: false, cancel: false, recorder: null, chunks: [], mime: '',
@@ -20,7 +20,7 @@
     full: null, fullPeaks: null, clipStart: 0, clipLen: 20, pin: new Set(), sel: null
   };
   const opt = {
-    every: 2, sens: 5, mode: 'onset', aspect: '9:16', caption: '', slice: 'seq', q: 1080, fps: 60,
+    every: 2, sens: 5, mode: 'beat', shift: 0, aspect: '9:16', caption: '', slice: 'seq', q: 1080, fps: 60,
     fx: { zoom: true, flash: true, shake: false, red: false, glitch: false, flip: false }
   };
 
@@ -64,91 +64,45 @@
     return p;
   }
 
-  // Low-pass energy envelope -> positive flux (100 frames per second)
-  function analyze(buf) {
-    const sr = buf.sampleRate, n = buf.length;
-    const hop = Math.round(sr / 100);
-    const d0 = buf.getChannelData(0), d1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : d0;
-    const a = 1 - Math.exp(-2 * Math.PI * 180 / sr);
-    const nb = Math.floor(n / hop);
-    const le = new Float32Array(nb);
-    let y = 0;
-    for (let b = 0; b < nb; b++) {
-      let acc = 0; const s = b * hop;
-      for (let i = 0; i < hop; i++) { const x = (d0[s + i] + d1[s + i]) * 0.5; y += a * (x - y); acc += y * y; }
-      le[b] = Math.log(1 + 60 * Math.sqrt(acc / hop));
-    }
-    const flux = new Float32Array(nb);
-    for (let i = 1; i < nb; i++) {
-      let m = 0, c = 0;
-      for (let k = 1; k <= 4 && i - k >= 0; k++) { m += le[i - k]; c++; }
-      flux[i] = Math.max(0, le[i] - m / c);
-    }
-    S.flux = flux;
-    estimateTempo(buf.duration);
+  // The whole song is read once (js/beat.js), so choosing another excerpt keeps the same beat
+  async function analyze(buf) {
+    const ch = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c)), n = buf.length;
+    const mono = ch.length > 1 ? new Float32Array(n) : ch[0];
+    if (ch.length > 1) for (const d of ch) for (let i = 0; i < n; i++) mono[i] += d[i] / ch.length;
+    const song = await window.findBeats(mono, buf.sampleRate, p => { $('infoLbl').textContent = `Шукаю біт: ${Math.round(p * 100)}%`; });
+    song.levels = window.soundLevels(mono, buf.sampleRate);
+    return song;
   }
 
-  function estimateTempo(dur) {
-    const f = S.flux, n = f.length;
-    let best = -1, bestB = 120;
-    for (let bpm = 70; bpm <= 180; bpm += 0.25) {
-      const lag = 6000 / bpm, l0 = Math.floor(lag), fr = lag - l0;
-      let sum = 0;
-      for (let i = 0; i + l0 + 1 < n; i++) { const v = f[i]; if (v > 0) sum += v * (f[i + l0] * (1 - fr) + f[i + l0 + 1] * fr); }
-      const w = Math.exp(-Math.pow(Math.log2(bpm / 120), 2) / (2 * 0.55 * 0.55));
-      if (sum * w > best) { best = sum * w; bestB = bpm; }
-    }
-    S.bpm = bestB;
-
-    // phase of the grid: where the grid hits the strongest flux
-    const per = 60 / bestB;
-    let bestPh = 0, bestSc = -1;
-    for (let ph = 0; ph < per; ph += 0.01) {
-      let sc = 0;
-      for (let t = ph; t < dur; t += per) {
-        const c = Math.round(t * 100);
-        sc += (f[c - 1] || 0) + 2 * (f[c] || 0) + (f[c + 1] || 0);
-      }
-      if (sc > bestSc) { bestSc = sc; bestPh = ph; }
-    }
-    S.grid = [];
-    for (let t = bestPh; t < dur; t += per) S.grid.push(t);
+  // Beat number i as a time in the excerpt; opt.shift moves the count by half beats when the program counted from a wrong place
+  function beatTime(i) {
+    const B = S.song.beats, k = i + opt.shift / 2, a = clamp(Math.floor(k), 0, B.length - 2);
+    return B[a] + (B[a + 1] - B[a]) * (k - a) - S.clipStart;
   }
 
+  // The loud drums inside the excerpt; higher sensitivity keeps quieter ones
   function pickOnsets() {
-    const f = S.flux; if (!f) return [];
-    const n = f.length, W = 50, mult = 3.4 - opt.sens * 0.3;
-    const ps = new Float64Array(n + 1);
-    for (let i = 0; i < n; i++) ps[i + 1] = ps[i] + f[i];
-    const cand = [];
-    for (let i = 2; i < n - 2; i++) {
-      const v = f[i]; if (v < 0.02) continue;
-      const a = Math.max(0, i - W), b = Math.min(n, i + W + 1);
-      if (v <= (ps[b] - ps[a]) / (b - a) * mult) continue;
-      let isMax = true;
-      for (let k = -8; k <= 8; k++) { const j = i + k; if (j >= 0 && j < n && f[j] > v) { isMax = false; break; } }
-      if (!isMax) continue;
-      const t = i / 100, last = cand[cand.length - 1];
-      if (last && t - last.t < 0.22) { if (v > last.v) cand[cand.length - 1] = { t, v }; continue; }   // keep the stronger of two close peaks
-      cand.push({ t, v });
-    }
-    if (!cand.length) return [];
-    // drop weak peaks (hi-hats etc.) relative to the strong ones; higher sensitivity keeps more
-    const sorted = cand.map(c => c.v).sort((x, y) => x - y);
-    const ref = sorted[Math.floor(sorted.length * 0.9)];
-    const ratio = 0.5 - opt.sens * 0.045;
-    return cand.filter(c => c.v >= ref * ratio).map(c => c.t);
+    const min = 0.85 - opt.sens * 0.07, end = S.audio.duration;
+    return S.song.hits.map(h => ({ t: h.t - S.clipStart, s: h.s })).filter(h => h.s >= min && h.t >= 0 && h.t < end);
   }
 
   // =====================================================================
   //  TIMELINE MODEL
   // =====================================================================
   function buildCuts() {
-    const dur = S.audio.duration, c = [0];
-    S.beats.forEach((t, i) => {
-      if (i % opt.every !== 0) return;
-      if (t - c[c.length - 1] >= 0.3 && dur - t >= 0.3) c.push(t);
-    });
+    const dur = S.audio.duration, c = [0], n = S.song.beats.length, first = [];
+    if (n > 1) for (let i = -2; i <= n + 1; i++) if ((i - S.song.bar + 80) % opt.every === 0) first.push(beatTime(i));
+    let list = first;
+    if (opt.mode === 'onset') {
+      // on the drums themselves: every one of them, or the strongest in each group of beats
+      const hits = pickOnsets();
+      list = opt.every === 1 || !first.length ? hits.map(h => h.t) : [];
+      if (!list.length) first.forEach((a, k) => {
+        const len = (first[k + 1] || first[k - 1] + 2 * (a - first[k - 1])) - a, near = hits.filter(h => h.t >= a - len / 4 && h.t < a + len * 3 / 4);
+        if (near.length) list.push(near.reduce((x, y) => y.s > x.s + 0.05 ? y : x).t);
+      });
+    }
+    list.forEach(t => { if (t - c[c.length - 1] >= 0.25 && dur - t >= 0.25) c.push(t); });
     c.push(dur);
     S.cuts = c;
   }
@@ -234,8 +188,8 @@
   function rebuild() {
     if (S.audio) {
       S.sel = null; S.cutSel = null;
-      S.onsets = pickOnsets();
-      S.beats = opt.mode === 'grid' ? S.grid : S.onsets;
+      S.beats = opt.mode === 'onset' ? pickOnsets().map(h => h.t) : S.song.beats.map((_, i) => beatTime(i)).filter(t => t >= 0 && t < S.audio.duration);
+      S.react = window.follow(S.song.levels, { on: 'beat', smooth: 'mid', sens: Math.ceil(opt.sens / 2) });
       buildCuts();
       autoAssign();
     } else { S.beats = []; S.cuts = []; S.assign = []; }
@@ -244,7 +198,7 @@
   }
 
   function updateInfo() {
-    $('bpmLbl').textContent = S.audio ? '≈ ' + Math.round(S.bpm) + ' BPM' : '— BPM';
+    $('bpmLbl').textContent = S.audio && S.song.bpm ? (S.song.steady ? '' : '≈ ') + Math.round(S.song.bpm * 10) / 10 + ' BPM' : '— BPM';
     $('infoLbl').textContent = S.audio
       ? `${S.beats.length} ударів · ${Math.max(0, S.cuts.length - 1)} кадрів`
       : 'Додай пісню та кліпи';
@@ -256,11 +210,6 @@
     let lo = 0, hi = c.length - 2;
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (c[mid] <= t) lo = mid; else hi = mid - 1; }
     return lo;
-  }
-  function lastBefore(arr, t) {
-    let lo = 0, hi = arr.length - 1, r = -1;
-    while (lo <= hi) { const mid = (lo + hi) >> 1; if (arr[mid] <= t) { r = mid; lo = mid + 1; } else hi = mid - 1; }
-    return r;
   }
   const mediaById = id => S.media.find(m => m.id === id) || null;
 
@@ -318,7 +267,7 @@
     try {
       ac(); toast('Читаю пісню…');
       const buf = await AC.decodeAudioData(await file.arrayBuffer());
-      setAudio(buf, file.name, skipRebuild);
+      await setAudio(buf, file.name, skipRebuild);
     } catch (e) {
       console.error(e);
       toast('Не вдалося прочитати аудіо. Спробуй MP3, WAV або M4A.');
@@ -326,8 +275,13 @@
   }
 
   const CLIP_DEFAULT = 20;      // seconds, the same as in the visualizer
-  function setAudio(buf, name, skipRebuild) {
+  let songJob = 0;
+  async function setAudio(buf, name, skipRebuild) {
     pause();
+    const job = ++songJob, song = await analyze(buf);
+    if (job !== songJob) return;                            // another song was added meanwhile
+    pause();
+    S.song = song; opt.shift = 0;
     S.full = buf; S.name = name;
     S.clipLen = Math.min(CLIP_DEFAULT, buf.duration); S.clipStart = 0;
     S.fullPeaks = computePeaks(buf, 1200);
@@ -355,7 +309,6 @@
     }
     S.offset = 0;
     S.peaks = computePeaks(S.audio, 12000);
-    analyze(S.audio);
     updateClipUI();
     if (!skipRebuild) { rebuild(); seek(0); }
   }
@@ -675,7 +628,7 @@
       return;
     }
     const si = segAt(t), m = si >= 0 ? mediaById(S.assign[si]) : null;
-    drawFrame(cv, g, t, { cuts: S.cuts, beats: S.beats, fx: opt.fx, caption: opt.caption }, si, !!m, m && livePic(m, si), true);
+    drawFrame(cv, g, t, { cuts: S.cuts, level: x => S.react.at(S.clipStart + x), fx: opt.fx, caption: opt.caption }, si, !!m, m && livePic(m, si), true);
     syncVideo(t, si);
     S.lastSeg = si;
     S.forceSync = false;
@@ -689,18 +642,17 @@
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     g.fillStyle = '#050407'; g.fillRect(0, 0, W, H);
 
-    const bi = lastBefore(E.beats, t);
-    const sinceBeat = bi >= 0 ? t - E.beats[bi] : 9;
+    const k = Math.min(1.1, E.level(t));                          // how hard the drums hit right now
     const sinceCut = si >= 0 ? t - E.cuts[si] : 9;
     const fx = E.fx, u = Math.min(W, H) / 720;                    // u: sizes in pixels grow with the video
 
     g.save();
     g.translate(W / 2, H / 2);
     let z = 1;
-    if (fx.zoom) z += 0.12 * Math.exp(-sinceBeat * 8);
+    if (fx.zoom) z += 0.12 * k;
     if (fx.shake) {
-      const k = Math.exp(-sinceBeat * 9) * W * 0.018, s = Math.floor(t * 40);
-      g.translate((hash(s) - 0.5) * 2 * k, (hash(s + 9) - 0.5) * 2 * k);
+      const r = k * k * W * 0.018, s = Math.floor(t * 40);
+      g.translate((hash(s) - 0.5) * 2 * r, (hash(s + 9) - 0.5) * 2 * r);
     }
     g.scale(z * (fx.flip && si % 2 === 1 ? -1 : 1), z);
     if (pic) {
@@ -720,9 +672,8 @@
     }
 
     if (fx.glitch) {
-      const k = Math.exp(-sinceBeat * 7);
-      if (k > 0.08) {
-        const seed = (bi + 3) * 13;
+      if (k > 0.25) {
+        const seed = Math.floor(t * 12) * 13;
         for (let i = 0; i < 4; i++) {
           const y = hash(seed + i) * H, h2 = 8 * u + hash(seed + i + 50) * H * 0.07, dx = (hash(seed + i + 90) - 0.5) * W * 0.14 * k;
           g.drawImage(cv, 0, y, W, h2, dx, y, W, h2);
@@ -731,7 +682,7 @@
     }
     if (fx.red) {
       g.globalCompositeOperation = 'multiply';
-      g.fillStyle = `rgba(255,${Math.round(70 - 40 * Math.exp(-sinceBeat * 6))},${Math.round(90 - 50 * Math.exp(-sinceBeat * 6))},0.55)`;
+      g.fillStyle = `rgba(255,${Math.round(70 - 40 * k)},${Math.round(90 - 50 * k)},0.55)`;
       g.fillRect(0, 0, W, H);
       g.globalCompositeOperation = 'source-over';
     }
@@ -746,7 +697,7 @@
 
     if (E.caption.trim()) {
       const txt = E.caption.trim().toUpperCase();
-      const pulse = 1 + 0.07 * Math.exp(-sinceBeat * 9);
+      const pulse = 1 + 0.07 * k;
       let size = Math.round(W * 0.07 * pulse);
       g.font = `800 ${size}px Segoe UI, Arial, sans-serif`;
       while (g.measureText(txt).width > W * 0.88 && size > 14) { size -= 2; g.font = `800 ${size}px Segoe UI, Arial, sans-serif`; }
@@ -762,7 +713,8 @@
   // =====================================================================
   function loop() {
     if (S.exporting === 'file') return requestAnimationFrame(loop);      // the export shows its own frames
-    const t = now();
+    // the sound leaves the speakers a little later than the clock says (Bluetooth: up to 0.3 s), so the picture waits for it
+    const late = S.playing && !S.exporting ? Math.min(0.4, AC.outputLatency || AC.baseLatency || 0) : 0, t = Math.max(0, now() - late);
     $('head').style.left = S.audio ? (t / dur() * 100) + '%' : '0%';
     followHead(t);
     $('timeLbl').textContent = fmt(t) + ' / ' + fmt(dur());
@@ -921,7 +873,7 @@
     const M = await videoLib().catch(() => null); if (!M) return false;
     const [W, H] = exportSize(), fps = opt.fps;
     // a copy of the montage: files that finish loading now must not change it halfway
-    const E = { cuts: [...S.cuts], beats: [...S.beats], offs: [...S.offs], clips: S.assign.map(mediaById), fx: { ...opt.fx }, caption: opt.caption, audio: S.audio };
+    const E = { cuts: [...S.cuts], level: (r => x => r.at(E.start + x))(S.react), start: S.clipStart, offs: [...S.offs], clips: S.assign.map(mediaById), fx: { ...opt.fx }, caption: opt.caption, audio: S.audio };
     const bitrate = (opt.q === 1080 ? 10e6 : 5.5e6) * (fps === 60 ? 1.35 : 1);
     const codec = await M.getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9'], { width: W, height: H, bitrate, frameRate: fps });
     if (!codec) return false;
@@ -943,7 +895,7 @@
       // if the sound encoder is refused here, the live recording still works
       try { await out.start(); await sound.add(pcm); sound.close(); } catch (e) { console.warn(e); return false; }
 
-      const n = Math.max(1, Math.round(E.audio.duration * fps)), segOf = i => segAt(i / fps + 1e-6, E.cuts);
+      const n = Math.max(1, Math.round(E.audio.duration * fps)), segOf = i => segAt((i + 0.499) / fps, E.cuts);     // a cut goes to the nearest frame, not always to the next one
       const began = performance.now();
       let seen = 0, cur = -1, reader = null, still = null;
       for (let i = 0; i < n && !S.cancel; i++) {
@@ -958,7 +910,7 @@
             await reader.begin(times);
           } else if (m) still = imgPic(m.el);
         }
-        drawFrame(c, x, i / fps + 1e-6, E, si, !!m, reader ? await reader.next() : still, false);
+        drawFrame(c, x, Math.max(i / fps + 1e-6, E.cuts[si]), E, si, !!m, reader ? await reader.next() : still, false);
         await video.add(i / fps, 1 / fps);
         const at = performance.now();
         if (at - seen > 250) {
@@ -1060,7 +1012,7 @@
     S.media.forEach(m => { if (m.kind === 'video') m.el.pause(); });
     S.media = []; S.curVideo = null;
     for (let i = 1; i <= 5; i++) await addMedia(await demoImage(i));
-    setAudio(makeDemoBuffer(), 'Демо-трек 128 BPM', true);
+    await setAudio(makeDemoBuffer(), 'Демо-трек 128 BPM', true);
     $('caption').value = 'DRACULA ENGINE'; opt.caption = 'DRACULA ENGINE';
     rebuild(); seek(0);
     toast('Демо завантажено, натисни ▶ або «Експорт»');
@@ -1407,6 +1359,9 @@
     });
   }
   bindGroup('modeBtns', 'mode', v => { opt.mode = v; rebuild(); });
+  const shift = d => { if (!S.audio) return; opt.shift = ((opt.shift + d + 16) % 16); rebuild(); seek(S.offset); };
+  $('beatBack').addEventListener('click', () => shift(-1));
+  $('beatNext').addEventListener('click', () => shift(1));
   bindGroup('everyBtns', 'every', v => { opt.every = parseInt(v, 10); rebuild(); });
   bindGroup('aspectBtns', 'aspect', v => { opt.aspect = v; sizeCanvas(); });
   bindGroup('sliceBtns', 'slice', v => { opt.slice = v; computeOffsets(); renderSegs(); S.forceSync = true; });

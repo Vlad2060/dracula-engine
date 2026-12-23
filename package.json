@@ -1,0 +1,22 @@
+{
+  "name": "dracula-engine",
+  "version": "0.1.0",
+  "description": "Dracula Engine: beat-synced video editor, music visualizer and offline AI images",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win"
+  },
+  "license": "ISC",
+  "devDependencies": {
+    "electron": "^44.7.0",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "com.draculaengine.app",
+    "productName": "Dracula Engine",
+    "directories": { "output": "dist" },
+    "files": [ "main.js", "preload.js", "ai-backend.js", "index.html", "styles.css", "js/**/*", "viz/**/*" ],
+    "win": { "target": "nsis" }
+  }
+}

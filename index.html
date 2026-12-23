@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dracula Engine</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="dark">
+
+<aside class="side">
+  <div class="brand">
+    <svg width="40" height="40" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#c81e3a"/><path d="M14 18h36l-4 9-7-3-3 24-6-19-6 19-3-24-7 3z" fill="#fff"/></svg>
+    <div class="brand-name">DRACULA<br>ENGINE</div>
+  </div>
+  <button class="nav on" data-tab="edit">Монтаж</button>
+  <button class="nav" data-tab="viz">Візуалізатор</button>
+  <button class="nav" data-tab="ai">ШІ-картинки</button>
+  <div class="grow"></div>
+  <select id="langSel" class="txt lang-sel" data-no-i18n aria-label="Language"></select>
+  <button class="btn" id="btnSplash">Показати заставку</button>
+  <button class="btn soft" id="btnTheme">Світла тема</button>
+</aside>
+
+<main>
+  <!-- ============ MONTAGE ============ -->
+  <section id="view-edit" class="view on">
+    <div class="bar">
+      <h1>Монтаж під біт</h1>
+      <div class="bar-btns">
+        <button class="btn" id="btnDemo">Спробувати демо</button>
+        <button class="btn" id="btnAudio">Додати пісню</button>
+        <button class="btn" id="btnMedia">Додати відео / фото</button>
+        <button class="btn primary" id="btnExport">Експорт</button>
+      </div>
+    </div>
+
+    <div class="edit-grid">
+      <div class="preview-col">
+        <div class="pv-wrap"><canvas id="pv" width="720" height="1280"></canvas></div>
+        <div class="transport">
+          <button class="btn icon" id="btnPlay" aria-label="Грати / пауза"></button>
+          <span id="timeLbl" class="mono">0:00.0 / 0:00.0</span>
+          <span id="bpmLbl" class="chip">— BPM</span>
+        </div>
+      </div>
+
+      <div class="side-col">
+        <div class="panel">
+          <div class="row">
+            <span class="lbl">Де різати</span>
+            <div class="seg-btns" id="modeBtns">
+              <button data-mode="onset" class="on">Удари в звуці</button>
+              <button data-mode="grid">Рівна сітка BPM</button>
+            </div>
+          </div>
+          <div class="row">
+            <span class="lbl">Зміна кадру</span>
+            <div class="seg-btns" id="everyBtns">
+              <button data-every="1">Кожен</button>
+              <button data-every="2" class="on">Кожен 2-й</button>
+              <button data-every="4">Кожен 4-й</button>
+              <button data-every="8">Кожен 8-й</button>
+            </div>
+          </div>
+          <div class="row">
+            <span class="lbl" title="Одне відео ділиться на частини за кількістю кадрів, кожен кадр показує свій фрагмент">Нарізка відео</span>
+            <div class="seg-btns" id="sliceBtns">
+              <button data-slice="off">Вимк.</button>
+              <button data-slice="seq" class="on">По порядку</button>
+              <button data-slice="shuffle">Вперемішку</button>
+            </div>
+          </div>
+          <div class="row">
+            <label class="lbl" for="sens">Чутливість до ударів</label>
+            <input type="range" id="sens" min="1" max="10" step="1" value="5">
+          </div>
+          <div class="row">
+            <span class="lbl">Формат</span>
+            <div class="seg-btns" id="aspectBtns">
+              <button data-aspect="9:16" class="on">9:16</button>
+              <button data-aspect="1:1">1:1</button>
+              <button data-aspect="16:9">16:9</button>
+            </div>
+          </div>
+          <div class="row">
+            <span class="lbl">Ефекти на ударі</span>
+            <div class="fx-btns" id="fxBtns">
+              <button data-fx="zoom" class="on">Зум</button>
+              <button data-fx="flash" class="on">Спалах</button>
+              <button data-fx="shake">Тряска</button>
+              <button data-fx="red">Червоний тон</button>
+              <button data-fx="glitch">Глітч</button>
+              <button data-fx="flip">Дзеркало</button>
+            </div>
+          </div>
+          <div class="row">
+            <label class="lbl" for="caption">Підпис на відео</label>
+            <input type="text" id="caption" class="txt" placeholder="Назва треку або лейбл">
+          </div>
+          <div class="row">
+            <button class="btn" id="btnShuffle">Перемішати кліпи</button>
+            <span id="infoLbl" class="muted">Додай пісню та кліпи</span>
+          </div>
+        </div>
+
+        <div class="panel grow-panel">
+          <div class="panel-head">
+            <b>Кліпи</b>
+            <span class="muted">Перетягни, щоб змінити порядок · кинь кліп на кадр внизу, щоб поставити його туди</span>
+          </div>
+          <div id="bin" class="bin"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel timeline">
+      <div class="panel-head">
+        <b>Таймлайн</b>
+        <span class="muted" id="audioName">пісню ще не додано</span>
+        <span class="muted">Кадри на таймлайні можна міняти місцями перетягуванням</span>
+      </div>
+      <div id="songRow" class="song-row hidden">
+        <span class="lbl">Шматок треку</span>
+        <div class="song-main">
+          <canvas id="songWave" title="Клікни, щоб поставити шматок сюди"></canvas>
+          <input type="range" id="clipStart" min="0" max="1" step="0.1" value="0" aria-label="Початок шматка треку">
+        </div>
+        <select id="clipLen" class="txt" aria-label="Довжина шматка">
+          <option value="10">10 с</option><option value="15">15 с</option><option value="20" selected>20 с</option>
+          <option value="30">30 с</option><option value="45">45 с</option><option value="60">60 с</option><option value="all">Весь трек</option>
+        </select>
+        <span id="clipLbl" class="muted"></span>
+      </div>
+      <div class="tl-tools">
+        <button class="btn sm" id="tlOut" title="Віддалити" aria-label="Віддалити">−</button>
+        <input type="range" id="tlZoom" min="1" max="12" step="0.1" value="1" aria-label="Масштаб таймлайну">
+        <button class="btn sm" id="tlIn" title="Збільшити" aria-label="Збільшити">+</button>
+        <span id="zoomLbl" class="muted">1×</span>
+        <button class="btn sm" id="tlFit">Вмістити</button>
+        <span class="tl-sep"></span>
+        <button class="btn sm" id="btnCutAdd" title="Додати червону лінію там, де стоїть курсор">Розрізати тут</button>
+        <button class="btn sm" id="btnCutDel" title="Видалити вибрану червону лінію (Delete)">Видалити лінію</button>
+        <button class="btn sm" id="btnEditSeg" title="Замінити кадр або вибрати шматок відео">Редагувати кадр</button>
+      </div>
+      <div class="tl-scroll" id="tlScroll">
+        <div class="tl-body" id="tl">
+          <canvas id="wave"></canvas>
+          <div class="cuts" id="cuts"></div>
+          <div class="segs" id="segs"></div>
+          <div id="head"></div>
+        </div>
+      </div>
+      <div class="muted tl-hint">Червона лінія: тягни, щоб пересунути · × або Delete, щоб видалити · двічі клікни по хвилі, щоб додати · Ctrl + колесо — масштаб</div>
+    </div>
+    <input type="file" id="inAudio" accept="audio/*" hidden>
+    <input type="file" id="inMedia" accept="video/*,image/*" multiple hidden>
+  </section>
+
+  <!-- ============ VISUALIZER ============ -->
+  <section id="view-viz" class="view flush">
+    <iframe id="vizFrame" title="Візуалізатор"></iframe>
+  </section>
+
+  <!-- ============ AI ============ -->
+  <section id="view-ai" class="view">
+    <div class="ai-hero">
+      <div>
+        <h1>ШІ-кузня</h1>
+        <p class="muted">Малює обкладинки та кадри на твоєму комп'ютері. Інтернет потрібен лише для першого встановлення.</p>
+      </div>
+      <span class="chip" id="aiState">Перевіряю…</span>
+    </div>
+
+    <div id="aiInstall" class="ai-install panel hidden">
+      <div class="ai-inst-top">
+        <div>
+          <b>Встановлення ШІ</b>
+          <div class="muted" id="aiGpu">Перевіряю відеокарту…</div>
+        </div>
+        <div class="ai-inst-btns">
+          <button class="btn primary" id="btnInstall">Встановити (≈ 4 ГБ)</button>
+          <button class="btn hidden" id="btnInstCancel">Пауза</button>
+        </div>
+      </div>
+      <ul class="ai-steps" id="aiSteps">
+        <li data-p="runtime"><i></i>Програма генерації</li>
+        <li data-p="diffusion"><i></i>Модель FLUX.2 klein 4B</li>
+        <li data-p="llm"><i></i>Текстовий кодувальник</li>
+        <li data-p="vae"><i></i>VAE</li>
+      </ul>
+      <div class="ai-bar hidden" id="aiBarBox"><div id="aiBar"></div></div>
+      <div class="muted" id="aiInstTxt">Файли качаються один раз і докачуються, якщо обірвалось. Ліцензія моделі Apache 2.0, її можна використовувати для лейбла.</div>
+    </div>
+
+    <div class="ai-grid">
+      <div class="panel ai-left">
+        <label class="lbl" for="aiPrompt">Що намалювати</label>
+        <textarea id="aiPrompt" class="txt area" placeholder="Обкладинка треку: замок уночі, червоний місяць, кінематографічно"></textarea>
+        <div class="ai-presets" id="aiPresets"></div>
+        <span class="lbl">Референси (до 4)</span>
+        <div class="refs" id="refs"></div>
+        <div class="ai-opts">
+          <div><span class="lbl">Розмір</span>
+            <div class="seg-btns" id="aiSize">
+              <button data-w="768" data-h="768" class="on">1:1</button>
+              <button data-w="576" data-h="1024">9:16</button>
+              <button data-w="1024" data-h="576">16:9</button>
+            </div></div>
+          <div><span class="lbl">Якість</span>
+            <div class="seg-btns" id="aiSteps2">
+              <button data-s="4" class="on">Швидко</button>
+              <button data-s="8">Краще</button>
+            </div></div>
+          <div><span class="lbl" for="aiSeed">Seed</span><input id="aiSeed" class="txt seed" type="number" placeholder="випадковий"></div>
+        </div>
+        <div class="ai-act">
+          <button class="btn primary big" id="btnDraw">Намалювати</button>
+          <button class="btn hidden" id="btnStopDraw">Зупинити</button>
+        </div>
+        <div class="muted" id="aiGenTxt"></div>
+      </div>
+
+      <div class="panel ai-right">
+        <div class="ai-canvas" id="aiCanvas"><span class="muted">Тут з'явиться картинка</span></div>
+        <div class="ai-res-btns hidden" id="aiResBtns">
+          <button class="btn" id="btnAiTo">Додати у Монтаж</button>
+          <button class="btn" id="btnAiSave">Показати файл</button>
+        </div>
+        <div class="ai-gallery" id="aiGallery"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="splash">
+  <svg class="s-logo" width="150" height="150" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#c81e3a"/><path d="M14 18h36l-4 9-7-3-3 24-6-19-6 19-3-24-7 3z" fill="#fff"/></svg>
+  <div class="s-name">DRACULA ENGINE</div>
+  <div class="s-bar"><i></i></div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<div id="fragModal" class="modal hidden">
+  <div class="modal-box wide">
+    <h2 id="fragTitle">Кадр</h2>
+    <div class="frag-grid">
+      <div class="frag-left">
+        <canvas id="fragCv" width="640" height="360"></canvas>
+        <div id="fragSrc">
+          <div class="frag-strip" id="fragStrip"><div id="fragMark"></div></div>
+          <input type="range" id="fragStart" min="0" max="1" step="0.05" value="0" aria-label="Початок фрагмента у відео">
+        </div>
+        <div id="fragLbl" class="muted"></div>
+        <div id="fragImgNote" class="muted hidden">Це фото: вибирати шматок не потрібно.</div>
+      </div>
+      <div class="frag-right">
+        <b>Замінити кліпом</b>
+        <div id="fragMedia" class="frag-media"></div>
+        <button class="btn" id="fragAdd">Додати файл…</button>
+      </div>
+    </div>
+    <div class="frag-actions">
+      <button class="btn" id="fragReset">Скинути до авто</button>
+      <span class="grow"></span>
+      <button class="btn" id="fragCancel">Скасувати</button>
+      <button class="btn primary" id="fragDone">Готово</button>
+    </div>
+    <input type="file" id="inFrag" accept="video/*,image/*" hidden>
+  </div>
+</div>
+
+<div id="modal" class="modal hidden">
+  <div class="modal-box">
+    <h2 id="modalTitle">Готово</h2>
+    <video id="resVideo" controls playsinline></video>
+    <p id="resInfo" class="muted"></p>
+    <div class="bar-btns">
+      <a class="btn primary" id="resDl" download="dracula-edit.webm">Завантажити відео</a>
+      <button class="btn" id="resClose">Закрити</button>
+    </div>
+  </div>
+</div>
+
+<div id="progress" class="progress hidden"><div class="progress-box"><div id="progressTxt">Експорт…</div><div class="pbar"><i id="progressBar"></i></div><div class="muted">Не згортай вікно, поки йде запис</div></div></div>
+
+<script src="js/editor.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/app.js"></script>
+<script src="js/i18n.js"></script>
+</body>
+</html>

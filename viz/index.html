@@ -1,1306 +1,414 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="uk">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MUSIC VISUALIZER</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <style>
-        html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            background: #000;
-            overflow: hidden;
-            font-family: Arial, sans-serif;
-        }
-
-        #stage {
-            display: none;
-            width: 100vw;
-            height: 100vh;
-            object-fit: contain;
-            background: #000;
-        }
-
-        .hidden { display: none !important; }
-
-        .upload-screen {
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.94);
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            z-index: 100;
-            color: white;
-            text-align: center;
-            padding: 20px 20px 70px;
-            box-sizing: border-box;
-            overflow-y: auto;
-        }
-
-        .upload-form {
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
-            width: 100%;
-            max-width: 400px;
-        }
-
-        .form-input {
-            background: rgba(255, 255, 255, 0.1);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            color: white;
-            padding: 12px 15px;
-            border-radius: 8px;
-            font-size: 16px;
-            outline: none;
-            transition: border-color 0.3s;
-        }
-        .form-input:focus { border-color: #FF1D3C; }
-
-        .pick-btn {
-            background: rgba(255, 255, 255, 0.1);
-            border: 1px dashed rgba(255, 255, 255, 0.35);
-            color: white;
-            padding: 12px 15px;
-            border-radius: 8px;
-            font-size: 15px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            text-align: left;
-            overflow: hidden;
-        }
-        .pick-btn span {
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-        .pick-btn.done {
-            border-style: solid;
-            border-color: #FF1D3C;
-        }
-
-        .upload-btn, .save-btn {
-            background: #FF1D3C;
-            color: white;
-            border: none;
-            padding: 15px 30px;
-            font-size: 18px;
-            border-radius: 30px;
-            cursor: pointer;
-            margin-top: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            transition: transform 0.3s, opacity 0.3s;
-        }
-        .upload-btn:hover:not(:disabled), .save-btn:hover { transform: scale(1.05); }
-        .upload-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-
-        .clip-box {
-            background: rgba(255, 255, 255, 0.06);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            border-radius: 8px;
-            padding: 10px;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-        #waveCanvas {
-            width: 100%;
-            height: 60px;
-            border-radius: 4px;
-            background: rgba(0, 0, 0, 0.4);
-            cursor: pointer;
-        }
-        #clipStart { width: 100%; accent-color: #FF1D3C; }
-        .clip-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 10px;
-            font-size: 13px;
-        }
-        .mini-btn {
-            background: #FF1D3C;
-            color: white;
-            border: none;
-            padding: 6px 14px;
-            border-radius: 16px;
-            cursor: pointer;
-            font-size: 13px;
-            white-space: nowrap;
-        }
-
-        #resultVideo {
-            max-height: 55vh;
-            max-width: 80vw;
-            border-radius: 10px;
-            background: #000;
-            margin-bottom: 10px;
-        }
-        #resultInfo { font-size: 13px; opacity: 0.7; margin: 0 0 6px; }
-
-        .hint {
-            font-size: 13px;
-            opacity: 0.6;
-            margin-top: 6px;
-        }
-
-        /* ---------- Language bar (bottom of the start screen) ---------- */
-        .lang-bar {
-            position: absolute;
-            left: 0;
-            right: 0;
-            bottom: 18px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-            padding: 0 12px;
-        }
-        .lang-btn {
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            color: rgba(255, 255, 255, 0.8);
-            padding: 7px 14px;
-            border-radius: 18px;
-            font-size: 13px;
-            cursor: pointer;
-            transition: background 0.2s, border-color 0.2s;
-        }
-        .lang-btn:hover { background: rgba(255, 255, 255, 0.16); }
-        .lang-btn.active {
-            background: #FF1D3C;
-            border-color: #FF1D3C;
-            color: #fff;
-        }
-
-        .save-prompt {
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.85);
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            z-index: 1000;
-            color: white;
-        }
-
-        .save-btn.secondary { background: rgba(255, 255, 255, 0.15); }
-        .save-btn:disabled { opacity: 0.4; cursor: wait; }
-
-        .recording-indicator {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            background: rgba(255, 0, 0, 0.7);
-            color: white;
-            padding: 5px 10px;
-            border-radius: 5px;
-            font-size: 14px;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            z-index: 100;
-        }
-        .recording-dot {
-            width: 10px;
-            height: 10px;
-            background: red;
-            border-radius: 50%;
-            animation: pulse 1s infinite;
-        }
-        @keyframes pulse {
-            0% { opacity: 1; }
-            50% { opacity: 0.4; }
-            100% { opacity: 1; }
-        }
-    </style>
+<meta charset="utf-8">
+<title>Dracula Engine візуалізатор</title>
+<meta name="claude:search" content="Music visualizer that runs in the browser, on a phone or a computer. A person adds a track, whose cover, title and artists are read from the file, adds a label logo for the opening, turns beat effects on or off, picks a format, then records a video clip and saves it. Dark black and red gothic look with a red moon and a castle. The interface comes in Ukrainian, English, Polish, Russian and Moldovan. Also known as an audio spectrum maker or release visual maker.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Manrope:wght@500;700;800&family=Oswald:wght@500;700&family=Unbounded:wght@800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0e0c11;--panel:#17141c;--soft:#241f2c;--line:#3a3346;--ink:#f2eef4;--mute:#b3abbe;--red:#c81e3a;--hot:#ff6b7f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+header{display:flex;align-items:center;gap:12px;padding:14px max(16px,3vw)}
+header svg{width:40px;height:40px;flex:none}
+h1{margin:0;font:700 19px/1.15 Cinzel,Georgia,serif;letter-spacing:.06em}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;padding:0 max(16px,3vw) 48px;max-width:1240px;margin:auto;align-items:start}
+.stage{position:sticky;top:12px;display:grid;gap:12px}
+#cv{display:block;margin:auto;max-width:100%;max-height:68vh;border-radius:14px;background:#050407}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button,.file{font:inherit;font-weight:700;color:var(--ink);min-height:46px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--soft);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+#rec{background:var(--red);border-color:var(--red);color:#fff;flex:2}#play{flex:1}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible,.file:focus-within{outline:2px solid var(--hot);outline-offset:2px}
+#msg{margin:0;color:var(--mute);min-height:24px}
+#msg.bad{color:var(--hot)}
+#bar{height:6px;border-radius:3px;background:var(--soft);overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--red)}
+#out{display:grid;gap:10px;padding:14px;border-radius:14px;background:var(--panel)}
+#out video{width:100%;max-height:50vh;background:#000;border-radius:10px}
+[hidden]{display:none!important}
+.ctl{display:grid;gap:24px}
+section{display:grid;gap:10px}
+h2{margin:0;font-size:17px;font-weight:800}
+label{display:grid;gap:4px;color:var(--mute);font-size:14px}
+.file{position:relative;flex:1 1 150px;color:var(--ink);font-size:16px;text-align:center}
+.file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+input[type=text],select{width:100%;min-height:46px;padding:0 12px;font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px}
+input[type=range]{width:100%;height:32px;accent-color:var(--red);margin:0}
+input[type=color]{width:64px;height:46px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+#wave{width:100%;height:72px;display:block;border-radius:10px;background:var(--panel);cursor:pointer}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#lang{width:auto;margin-left:auto;min-height:44px}.inside header{display:none}.inside main{padding-top:16px}
+small{color:var(--mute);font-size:14px}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.stage{position:static}#cv{max-height:56vh}}
+</style>
 </head>
 <body>
-    <canvas id="stage"></canvas>
-
-    <div class="upload-screen" id="uploadScreen">
-        <h1 data-i18n="title">Upload Your Track</h1>
-        <p data-i18n="subtitle">Enter track details, then choose an audio file and a cover image</p>
-        <div class="upload-form">
-            <input type="text" id="track-name-input" data-i18n-ph="trackPh" placeholder="Track Name" class="form-input" autocomplete="off">
-            <input type="text" id="author-name-input" data-i18n-ph="artistPh" placeholder="Artist Name" class="form-input" autocomplete="off">
-
-            <button type="button" class="pick-btn" id="pickAudioBtn">
-                <i class="fas fa-music"></i> <span id="audioLabel">Select audio file</span>
-            </button>
-            <div class="clip-box hidden" id="clipBox">
-                <canvas id="waveCanvas" width="800" height="120"></canvas>
-                <input type="range" id="clipStart" min="0" max="0" step="0.1" value="0">
-                <div class="clip-row">
-                    <span id="clipLabel"></span>
-                    <button type="button" class="mini-btn" id="previewBtn"><i class="fas fa-play"></i> Preview</button>
-                </div>
-            </div>
-
-            <button type="button" class="pick-btn" id="pickImageBtn">
-                <i class="fas fa-image"></i> <span id="imageLabel">Select cover image</span>
-            </button>
-
-            <button type="button" class="upload-btn" id="startBtn" disabled>
-                <i class="fas fa-play"></i> <span id="startLabel">Start &amp; Record</span>
-            </button>
-            <div class="hint" data-i18n="hint">Keep this window in the foreground while recording, otherwise the video may freeze.</div>
-        </div>
-        <input type="file" id="audio-upload" accept="audio/*" class="hidden">
-        <input type="file" id="image-upload" accept="image/*" class="hidden">
-
-        <div class="lang-bar" id="langBar">
-            <button type="button" class="lang-btn" data-lang="uk">Українська</button>
-            <button type="button" class="lang-btn" data-lang="en">English</button>
-            <button type="button" class="lang-btn" data-lang="ru">Русский</button>
-            <button type="button" class="lang-btn" data-lang="md">Moldovenească</button>
-        </div>
+<header>
+<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#c81e3a"/><path d="M14 18h36l-4 9-7-3-3 24-6-19-6 19-3-24-7 3z" fill="#fff"/></svg>
+<h1>Dracula Engine</h1>
+<select id="lang" data-no-i18n aria-label="Мова"></select>
+</header>
+<main>
+<div class="stage">
+  <canvas id="cv" width="1080" height="1920" role="img" aria-label="Перегляд візуалізації"></canvas>
+  <div id="bar"><i></i></div>
+  <div class="row"><button id="play">Грати</button><button id="rec">Зробити відео</button></div>
+  <p id="msg" role="status">Поки що тут демо-біт. Додай свій трек, обкладинку й лого лейблу.</p>
+  <div id="out" hidden>
+    <video id="vid" controls playsinline></video>
+    <button id="save">Зберегти відео</button>
+    <small id="info"></small>
+  </div>
+</div>
+<div class="ctl">
+  <section>
+    <h2>Реліз</h2>
+    <div class="row">
+      <span class="file"><span id="tName">Додати трек</span><input type="file" id="track" aria-label="Додати трек" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg"></span>
+      <span class="file"><span id="cName">Додати обкладинку</span><input type="file" id="cover" aria-label="Додати обкладинку" accept="image/*"></span>
     </div>
-
-    <div class="recording-indicator hidden" id="recordingIndicator">
-        <div class="recording-dot"></div>
-        <span data-i18n="recording">Recording</span>
+    <small>Обкладинка, назва й артисти підставляться самі, якщо вони записані у файлі треку.</small>
+    <div class="two">
+      <label>Назва<input type="text" id="title" maxlength="80" value="Назва треку" autocomplete="off"></label>
+      <label>Артист<input type="text" id="artist" maxlength="80" value="Артист" autocomplete="off"></label>
     </div>
-
-    <div class="save-prompt hidden" id="savePrompt">
-        <h2 data-i18n="recComplete">Recording Complete!</h2>
-        <p data-i18n="checkResult">Check the result below, then download it</p>
-        <video id="resultVideo" controls playsinline></video>
-        <p id="resultInfo"></p>
-        <button class="save-btn" id="saveVideoBtn"><i class="fas fa-download"></i> <span data-i18n="download">Download Video</span></button>
-        <button class="save-btn secondary" id="restartBtn"><i class="fas fa-rotate-right"></i> <span data-i18n="startOver">Start over</span></button>
+  </section>
+  <section>
+    <h2>Інтро з лого лейблу</h2>
+    <div class="row" id="intro"></div>
+    <div class="row">
+      <span class="file"><span id="lName">Додати лого</span><input type="file" id="logo" aria-label="Додати лого лейблу" accept="image/*"></span>
+      <button id="noLogo" hidden>Прибрати лого</button>
     </div>
-
-    <script>
-        // ---------- Constants & elements ----------
-        const W = 1080, H = 1920;            // 9:16 vertical video
-        const $ = id => document.getElementById(id);
-
-        const canvas = $('stage');
-        const ctx = canvas.getContext('2d');
-        canvas.width = W;
-        canvas.height = H;
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-
-        const uploadScreen = $('uploadScreen');
-        const trackInput = $('track-name-input');
-        const authorInput = $('author-name-input');
-        const audioInput = $('audio-upload');
-        const imageInput = $('image-upload');
-        const pickAudioBtn = $('pickAudioBtn');
-        const pickImageBtn = $('pickImageBtn');
-        const startBtn = $('startBtn');
-        const recordingIndicator = $('recordingIndicator');
-        const savePrompt = $('savePrompt');
-        const saveVideoBtn = $('saveVideoBtn');
-        const restartBtn = $('restartBtn');
-        const clipBox = $('clipBox');
-        const waveCanvas = $('waveCanvas');
-        const clipSlider = $('clipStart');
-        const clipLabel = $('clipLabel');
-        const previewBtn = $('previewBtn');
-        const resultVideo = $('resultVideo');
-        const resultInfo = $('resultInfo');
-
-        const CLIP_SECONDS = 20;
-
-        // ---------- Translations ----------
-        const I18N = {
-            uk: {
-                title: 'Завантаж свій трек',
-                subtitle: 'Введи дані треку, потім обери аудіофайл і обкладинку',
-                trackPh: 'Назва треку',
-                artistPh: 'Ім’я виконавця',
-                selectAudio: 'Обрати аудіофайл',
-                selectImage: 'Обрати обкладинку',
-                loadingSuffix: '(завантаження...)',
-                decodeFail: 'Не вдалося прочитати цей аудіофайл, спробуй MP3/WAV/M4A',
-                preview: 'Прослухати',
-                stop: 'Стоп',
-                of: 'з',
-                startRec: 'Старт і запис',
-                loading: 'Завантаження...',
-                hint: 'Тримай це вікно на передньому плані під час запису, інакше відео може зависнути.',
-                recording: 'Запис',
-                recComplete: 'Запис завершено!',
-                checkResult: 'Перевір результат нижче, потім завантаж його',
-                download: 'Завантажити відео',
-                startOver: 'Почати знову',
-                converting: 'Конвертація в MP4... (конвертер завантажується один раз, ~30 МБ)',
-                convertingPct: 'Конвертація в MP4...',
-                convertFail: 'Не вдалося автоматично конвертувати в MP4, відео буде збережено як WebM.',
-                recFailed: 'Не вдалося записати відео: файл порожній. Спробуй ще раз або перезапусти програму.',
-                noRecord: 'Запис відео тут недоступний. Візуалізація просто відтворюватиметься без запису.',
-                error: 'Щось пішло не так: ',
-                imgError: 'Не вдалося прочитати зображення. Використай JPG, PNG або WebP.'
-            },
-            en: {
-                title: 'Upload Your Track',
-                subtitle: 'Enter track details, then choose an audio file and a cover image',
-                trackPh: 'Track Name',
-                artistPh: 'Artist Name',
-                selectAudio: 'Select audio file',
-                selectImage: 'Select cover image',
-                loadingSuffix: '(loading...)',
-                decodeFail: 'Could not decode this audio file, try MP3/WAV/M4A',
-                preview: 'Preview',
-                stop: 'Stop',
-                of: 'of',
-                startRec: 'Start & Record',
-                loading: 'Loading...',
-                hint: 'Keep this window in the foreground while recording, otherwise the video may freeze.',
-                recording: 'Recording',
-                recComplete: 'Recording Complete!',
-                checkResult: 'Check the result below, then download it',
-                download: 'Download Video',
-                startOver: 'Start over',
-                converting: 'Converting to MP4... (the converter is downloaded once, ~30 MB)',
-                convertingPct: 'Converting to MP4...',
-                convertFail: 'Could not convert to MP4 automatically, so the video will be saved as WebM.',
-                recFailed: 'Recording failed: the video file is empty. Please try again or restart the app.',
-                noRecord: 'Video recording is not available here. The visualization will play without recording.',
-                error: 'Something went wrong: ',
-                imgError: 'Could not read the image file. Use a JPG, PNG or WebP image.'
-            },
-            ru: {
-                title: 'Загрузи свой трек',
-                subtitle: 'Введи данные трека, затем выбери аудиофайл и обложку',
-                trackPh: 'Название трека',
-                artistPh: 'Имя исполнителя',
-                selectAudio: 'Выбрать аудиофайл',
-                selectImage: 'Выбрать обложку',
-                loadingSuffix: '(загрузка...)',
-                decodeFail: 'Не удалось прочитать этот аудиофайл, попробуй MP3/WAV/M4A',
-                preview: 'Прослушать',
-                stop: 'Стоп',
-                of: 'из',
-                startRec: 'Старт и запись',
-                loading: 'Загрузка...',
-                hint: 'Держи это окно на переднем плане во время записи, иначе видео может зависнуть.',
-                recording: 'Запись',
-                recComplete: 'Запись завершена!',
-                checkResult: 'Проверь результат ниже, затем скачай его',
-                download: 'Скачать видео',
-                startOver: 'Начать заново',
-                converting: 'Конвертация в MP4... (конвертер загружается один раз, ~30 МБ)',
-                convertingPct: 'Конвертация в MP4...',
-                convertFail: 'Не удалось автоматически конвертировать в MP4, видео будет сохранено как WebM.',
-                recFailed: 'Не удалось записать видео: файл пустой. Попробуй ещё раз или перезапусти программу.',
-                noRecord: 'Запись видео здесь недоступна. Визуализация будет просто воспроизводиться без записи.',
-                error: 'Что-то пошло не так: ',
-                imgError: 'Не удалось прочитать изображение. Используй JPG, PNG или WebP.'
-            },
-            md: {
-                title: 'Încarcă piesa ta',
-                subtitle: 'Introdu datele piesei, apoi alege un fișier audio și o copertă',
-                trackPh: 'Numele piesei',
-                artistPh: 'Numele artistului',
-                selectAudio: 'Alege fișierul audio',
-                selectImage: 'Alege coperta',
-                loadingSuffix: '(se încarcă...)',
-                decodeFail: 'Nu s-a putut citi acest fișier audio, încearcă MP3/WAV/M4A',
-                preview: 'Ascultă',
-                stop: 'Stop',
-                of: 'din',
-                startRec: 'Start și înregistrare',
-                loading: 'Se încarcă...',
-                hint: 'Ține această fereastră în prim-plan în timpul înregistrării, altfel video-ul poate îngheța.',
-                recording: 'Înregistrare',
-                recComplete: 'Înregistrare finalizată!',
-                checkResult: 'Verifică rezultatul de mai jos, apoi descarcă-l',
-                download: 'Descarcă video',
-                startOver: 'Începe din nou',
-                converting: 'Conversie în MP4... (convertorul se descarcă o singură dată, ~30 MB)',
-                convertingPct: 'Conversie în MP4...',
-                convertFail: 'Nu s-a putut converti automat în MP4, video-ul va fi salvat ca WebM.',
-                recFailed: 'Înregistrarea a eșuat: fișierul video este gol. Încearcă din nou sau repornește aplicația.',
-                noRecord: 'Înregistrarea video nu este disponibilă aici. Vizualizarea va rula fără înregistrare.',
-                error: 'Ceva nu a mers bine: ',
-                imgError: 'Nu s-a putut citi imaginea. Folosește JPG, PNG sau WebP.'
-            }
-        };
-
-        const HTML_LANG = { uk: 'uk', en: 'en', ru: 'ru', md: 'ro' };
-
-        function detectLang() {
-            try {
-                const saved = localStorage.getItem('vis-lang');
-                if (saved && I18N[saved]) return saved;
-            } catch (e) { }
-            const n = (navigator.language || 'en').toLowerCase();
-            if (n.startsWith('uk')) return 'uk';
-            if (n.startsWith('ru')) return 'ru';
-            if (n.startsWith('ro') || n.startsWith('mo')) return 'md';
-            return 'en';
-        }
-
-        let lang = detectLang();
-        const tr = key => (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
-
-        // ---------- UI state used by labels ----------
-        let audioState = 'none';   // none | loading | ready | error
-        let startLoading = false;
-
-        function refreshLabels() {
-            const name = audioFile ? audioFile.name : '';
-            $('audioLabel').textContent =
-                audioState === 'loading' ? `${name} ${tr('loadingSuffix')}` :
-                audioState === 'ready'   ? name :
-                audioState === 'error'   ? tr('decodeFail') :
-                                           tr('selectAudio');
-            $('imageLabel').textContent = imageFile ? imageFile.name : tr('selectImage');
-            $('startLabel').textContent = startLoading ? tr('loading') : tr('startRec');
-            previewBtn.innerHTML = previewSource
-                ? `<i class="fas fa-stop"></i> ${tr('stop')}`
-                : `<i class="fas fa-play"></i> ${tr('preview')}`;
-            if (audioBuffer) updateClipUI();
-        }
-
-        function applyLang() {
-            document.documentElement.lang = HTML_LANG[lang] || 'en';
-            document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = tr(el.dataset.i18n); });
-            document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = tr(el.dataset.i18nPh); });
-            document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
-            refreshLabels();
-        }
-
-        $('langBar').addEventListener('click', e => {
-            const btn = e.target.closest('.lang-btn');
-            if (!btn) return;
-            lang = btn.dataset.lang;
-            try { localStorage.setItem('vis-lang', lang); } catch (err) { }
-            applyLang();
-        });
-
-        // === CARD GEOMETRY ===
-        const CARD_W = 760;
-        const CARD_H = 930;
-
-        // === BASS-DRIVEN CARD SCALE ===
-        // Card is ~15% smaller than before (was 0.85 / 0.45).
-        // To change the size again, edit CARD_SIZE_FACTOR (1 = old size, 0.85 = 15% smaller).
-        const CARD_SIZE_FACTOR = 0.85;
-        const CARD_REST  = 0.85 * CARD_SIZE_FACTOR;
-        const CARD_SWING = 0.45 * CARD_SIZE_FACTOR;
-        const CARD_BREATHE = 0.015;
-
-        // === THEME COLORS ===
-        // Red theme: main accent is a vivid red.
-        // If you want a different red, change RED and RED_RGB together.
-        const RED = '#FF1D3C';
-        const RED_RGB = '255,29,60';
-
-        // === VIDEO QUALITY ===
-        const VIDEO_FPS = 60;
-        const VIDEO_BITRATES = [24000000, 14000000, 8000000]; // tries the first one, falls back if unsupported
-        const MP4_CRF = '17';          // lower = better quality (16-20 is a good range)
-        const MP4_PRESET = 'veryfast'; // slower presets = a bit better quality per size
-        const COVER_RES = 1024;        // cover texture resolution (was 560, which looked soft when enlarged)
-
-        // ---------- Intro timeline (seconds) ----------
-        const BRAND = 'NIZEX RECORDS';
-        const T = {
-            textIn: 0.35,
-            moveStart: 2.0,
-            moveEnd: 3.1,
-            fadeStart: 2.1,
-            fadeEnd: 3.2,
-            cardStart: 2.9,
-            cardEnd: 4.3,
-            audioFadeIn: 2.8,
-            audioFadeOut: 1.2
-        };
-        const clamp01 = x => Math.max(0, Math.min(1, x));
-        const easeOutBack = (x, s = 1.70158) => 1 + (s + 1) * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2);
-        const easeInOutCubic = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-        const easeOutCubic = x => 1 - Math.pow(1 - x, 3);
-
-        // ---------- State ----------
-        let audioFile = null;
-        let imageFile = null;
-        let audioBuffer = null;
-        let clipStart = 0;
-        let clipLen = CLIP_SECONDS;
-        let peaks = null;
-        let previewSource = null;
-        let resultBlob = null, resultUrl = null;
-        let audioContext, analyser, dataArray, source;
-        let mediaRecorder = null;
-        let recordedChunks = [];
-        let recordedMime = 'video/webm';
-        let running = false;
-        let trackName = '', authorName = '';
-        let bgCanvas, blurCanvas, coverCanvas;
-        let icons = null;
-
-        // Smoothed audio-reactive values
-        let kick = 0;
-        let blur = 0;
-        let fire = 0;
-        let bassSmooth = 0;
-        let cardScale = CARD_REST;
-
-        let fadeGain = null;
-        let startTime = 0;
-        let songTime = 0;
-        let lastTime = 0;
-        const particles = [];
-
-        // ---------- Upload screen ----------
-        function updateStartState() {
-            startBtn.disabled = !(trackInput.value.trim() && authorInput.value.trim() && audioBuffer && imageFile);
-        }
-
-        pickAudioBtn.addEventListener('click', () => audioInput.click());
-        pickImageBtn.addEventListener('click', () => imageInput.click());
-
-        function ensureAudioContext() {
-            if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
-            return audioContext;
-        }
-
-        audioInput.addEventListener('change', async () => {
-            stopPreview();
-            audioFile = audioInput.files[0] || null;
-            audioBuffer = null;
-            clipBox.classList.add('hidden');
-            pickAudioBtn.classList.remove('done');
-            updateStartState();
-
-            if (!audioFile) {
-                audioState = 'none';
-                refreshLabels();
-                return;
-            }
-
-            audioState = 'loading';
-            refreshLabels();
-            try {
-                ensureAudioContext();
-                audioBuffer = await audioContext.decodeAudioData(await audioFile.arrayBuffer());
-                audioState = 'ready';
-                pickAudioBtn.classList.add('done');
-                setupClipSelector();
-            } catch (err) {
-                console.error(err);
-                audioFile = null;
-                audioBuffer = null;
-                audioState = 'error';
-            }
-            refreshLabels();
-            updateStartState();
-        });
-
-        // ---------- Excerpt selection ----------
-        function fmtTime(t) {
-            const m = Math.floor(t / 60);
-            const s = (t - m * 60).toFixed(1).padStart(4, '0');
-            return `${m}:${s}`;
-        }
-
-        function setupClipSelector() {
-            const dur = audioBuffer.duration;
-            clipLen = Math.min(CLIP_SECONDS, dur);
-            clipStart = 0;
-            clipSlider.max = Math.max(0, dur - clipLen).toFixed(1);
-            clipSlider.value = 0;
-            clipSlider.disabled = dur <= clipLen;
-
-            const cols = waveCanvas.width;
-            const data = audioBuffer.getChannelData(0);
-            const step = Math.max(1, Math.floor(data.length / cols));
-            const skip = Math.max(1, Math.floor(step / 40));
-            peaks = new Float32Array(cols);
-            let globalMax = 0.0001;
-            for (let x = 0; x < cols; x++) {
-                let max = 0;
-                const s = x * step;
-                for (let i = 0; i < step; i += skip) {
-                    const v = Math.abs(data[s + i] || 0);
-                    if (v > max) max = v;
-                }
-                peaks[x] = max;
-                if (max > globalMax) globalMax = max;
-            }
-            for (let x = 0; x < cols; x++) peaks[x] /= globalMax;
-
-            clipBox.classList.remove('hidden');
-            updateClipUI();
-        }
-
-        function setClipStart(t) {
-            const maxStart = Math.max(0, audioBuffer.duration - clipLen);
-            clipStart = Math.min(maxStart, Math.max(0, t));
-            clipSlider.value = clipStart;
-            updateClipUI();
-        }
-
-        function updateClipUI() {
-            if (!audioBuffer || !peaks) return;
-            const dur = audioBuffer.duration;
-            clipLabel.textContent = `${fmtTime(clipStart)} - ${fmtTime(clipStart + clipLen)} (${tr('of')} ${fmtTime(dur)})`;
-
-            const g = waveCanvas.getContext('2d');
-            const w = waveCanvas.width, h = waveCanvas.height;
-            g.clearRect(0, 0, w, h);
-            g.fillStyle = 'rgba(255,255,255,0.4)';
-            for (let x = 0; x < w; x++) {
-                const bh = Math.max(2, peaks[x] * h * 0.95);
-                g.fillRect(x, (h - bh) / 2, 1, bh);
-            }
-            const x0 = clipStart / dur * w;
-            const x1 = (clipStart + clipLen) / dur * w;
-            g.fillStyle = `rgba(${RED_RGB},0.35)`;
-            g.fillRect(x0, 0, x1 - x0, h);
-            g.fillStyle = RED;
-            g.fillRect(x0, 0, 3, h);
-            g.fillRect(x1 - 3, 0, 3, h);
-        }
-
-        clipSlider.addEventListener('input', () => {
-            stopPreview();
-            setClipStart(parseFloat(clipSlider.value));
-        });
-
-        waveCanvas.addEventListener('click', e => {
-            if (!audioBuffer) return;
-            stopPreview();
-            const rect = waveCanvas.getBoundingClientRect();
-            const t = (e.clientX - rect.left) / rect.width * audioBuffer.duration;
-            setClipStart(t - clipLen / 2);
-        });
-
-        function stopPreview() {
-            if (previewSource) {
-                previewSource.onended = null;
-                try { previewSource.stop(); } catch (e) { }
-                previewSource.disconnect();
-                previewSource = null;
-            }
-            refreshLabels();
-        }
-
-        previewBtn.addEventListener('click', async () => {
-            if (previewSource) { stopPreview(); return; }
-            if (!audioBuffer) return;
-            await audioContext.resume();
-            previewSource = audioContext.createBufferSource();
-            previewSource.buffer = audioBuffer;
-            previewSource.connect(audioContext.destination);
-            previewSource.onended = stopPreview;
-            previewSource.start(0, clipStart, clipLen);
-            refreshLabels();
-        });
-
-        imageInput.addEventListener('change', () => {
-            imageFile = imageInput.files[0] || null;
-            pickImageBtn.classList.toggle('done', !!imageFile);
-            refreshLabels();
-            updateStartState();
-        });
-
-        trackInput.addEventListener('input', updateStartState);
-        authorInput.addEventListener('input', updateStartState);
-
-        startBtn.addEventListener('click', start);
-        restartBtn.addEventListener('click', () => location.reload());
-
-        // ---------- Helpers ----------
-        function imageFromSrc(src) {
-            return new Promise((resolve, reject) => {
-                const img = new Image();
-                img.onload = () => resolve(img);
-                img.onerror = () => reject(new Error('img decode failed'));
-                img.src = src;
-            });
-        }
-
-        function readAsDataURL(file) {
-            return new Promise((resolve, reject) => {
-                const r = new FileReader();
-                r.onload = () => resolve(r.result);
-                r.onerror = () => reject(r.error || new Error('FileReader failed'));
-                r.readAsDataURL(file);
-            });
-        }
-
-        async function loadImage(file) {
-            if (typeof createImageBitmap === 'function') {
-                try { return await createImageBitmap(file); } catch (e) { }
-            }
-            try { return await imageFromSrc(await readAsDataURL(file)); } catch (e) { }
-            const url = URL.createObjectURL(file);
-            try { return await imageFromSrc(url); }
-            catch (e) {
-                throw new Error(tr('imgError'));
-            }
-            finally { URL.revokeObjectURL(url); }
-        }
-
-        function drawCover(c, img, x, y, w, h) {
-            const ir = img.width / img.height;
-            const tr2 = w / h;
-            let sx = 0, sy = 0, sw = img.width, sh = img.height;
-            if (ir > tr2) { sw = img.height * tr2; sx = (img.width - sw) / 2; }
-            else { sh = img.width / tr2; sy = (img.height - sh) / 2; }
-            c.drawImage(img, sx, sy, sw, sh, x, y, w, h);
-        }
-
-        function makeCanvas(w, h) {
-            const c = document.createElement('canvas');
-            c.width = w;
-            c.height = h;
-            const cc = c.getContext('2d');
-            cc.imageSmoothingEnabled = true;
-            cc.imageSmoothingQuality = 'high';
-            return c;
-        }
-
-        function roundedRect(c, x, y, w, h, r) {
-            c.beginPath();
-            c.moveTo(x + r, y);
-            c.arcTo(x + w, y, x + w, y + h, r);
-            c.arcTo(x + w, y + h, x, y + h, r);
-            c.arcTo(x, y + h, x, y, r);
-            c.arcTo(x, y, x + w, y, r);
-            c.closePath();
-        }
-
-        function fitFont(text, weight, size, maxWidth) {
-            let s = size;
-            ctx.font = `${weight} ${s}px Arial, sans-serif`;
-            while (ctx.measureText(text).width > maxWidth && s > 24) {
-                s -= 2;
-                ctx.font = `${weight} ${s}px Arial, sans-serif`;
-            }
-        }
-
-        async function loadIcons() {
-            try {
-                const [brands, solid] = await Promise.all([
-                    document.fonts.load('400 40px "Font Awesome 6 Brands"'),
-                    document.fonts.load('900 40px "Font Awesome 6 Free"')
-                ]);
-                if (brands.length && solid.length) {
-                    return [
-                        { ch: '\uf1bc', font: '400 52px "Font Awesome 6 Brands"' },
-                        { ch: '\uf179', font: '400 52px "Font Awesome 6 Brands"' },
-                        { ch: '\uf51f', font: '900 52px "Font Awesome 6 Free"' },
-                        { ch: '\uf1be', font: '400 52px "Font Awesome 6 Brands"' },
-                        { ch: '\uf167', font: '400 52px "Font Awesome 6 Brands"' }
-                    ];
-                }
-            } catch (e) { }
-            return ['🔈', '🎵', '📀', '☁️', '▶️'].map(ch => ({ ch, font: '48px Arial, sans-serif' }));
-        }
-
-        // ---------- Start ----------
-        async function start() {
-            startBtn.disabled = true;
-            startLoading = true;
-            refreshLabels();
-
-            try {
-                trackName = trackInput.value.trim();
-                authorName = authorInput.value.trim();
-
-                stopPreview();
-                ensureAudioContext();
-                await audioContext.resume();
-
-                const [img, loadedIcons] = await Promise.all([
-                    loadImage(imageFile),
-                    loadIcons()
-                ]);
-                icons = loadedIcons;
-
-                bgCanvas = makeCanvas(W, H);
-                drawCover(bgCanvas.getContext('2d'), img, 0, 0, W, H);
-
-                blurCanvas = makeCanvas(Math.round(W / 24), Math.round(H / 24));
-                const bctx = blurCanvas.getContext('2d');
-                bctx.imageSmoothingQuality = 'high';
-                bctx.drawImage(bgCanvas, 0, 0, blurCanvas.width, blurCanvas.height);
-
-                // Higher-resolution cover so it stays sharp even when the card scales up
-                coverCanvas = makeCanvas(COVER_RES, COVER_RES);
-                drawCover(coverCanvas.getContext('2d'), img, 0, 0, COVER_RES, COVER_RES);
-
-                analyser = audioContext.createAnalyser();
-                analyser.fftSize = 512;
-                analyser.smoothingTimeConstant = 0.65;
-                analyser.minDecibels = -90;
-                analyser.maxDecibels = -10;
-                dataArray = new Uint8Array(analyser.frequencyBinCount);
-
-                source = audioContext.createBufferSource();
-                source.buffer = audioBuffer;
-                fadeGain = audioContext.createGain();
-                source.connect(fadeGain);
-                fadeGain.connect(analyser);
-                analyser.connect(audioContext.destination);
-
-                setupRecorder();
-
-                uploadScreen.classList.add('hidden');
-                canvas.style.display = 'block';
-
-                running = true;
-                lastTime = performance.now();
-                requestAnimationFrame(frame);
-
-                source.onended = () => {
-                    setTimeout(() => {
-                        running = false;
-                        recordingIndicator.classList.add('hidden');
-                        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-                            mediaRecorder.stop();
-                        }
-                    }, 800);
-                };
-
-                startTime = audioContext.currentTime + 0.15;
-                const g = fadeGain.gain;
-                g.setValueAtTime(0, startTime);
-                g.linearRampToValueAtTime(1, startTime + Math.min(T.audioFadeIn, clipLen / 2));
-                if (clipLen > T.audioFadeIn + T.audioFadeOut) {
-                    g.setValueAtTime(1, startTime + clipLen - T.audioFadeOut);
-                    g.linearRampToValueAtTime(0, startTime + clipLen);
-                }
-                source.start(startTime, clipStart, clipLen);
-            } catch (err) {
-                console.error(err);
-                alert(tr('error') + err.message);
-                location.reload();
-            }
-        }
-
-        // ---------- Finish ----------
-        function loadScript(src) {
-            return new Promise((resolve, reject) => {
-                const s = document.createElement('script');
-                s.src = src;
-                s.onload = resolve;
-                s.onerror = () => reject(new Error('Failed to load ' + src));
-                document.head.appendChild(s);
-            });
-        }
-
-        async function convertToMp4(blob, onProgress) {
-            const root = 'https://unpkg.com/@ffmpeg/';
-            await loadScript(root + 'ffmpeg@0.12.10/dist/umd/ffmpeg.js');
-            await loadScript(root + 'util@0.12.1/dist/umd/index.js');
-            const { FFmpeg } = window.FFmpegWASM;
-            const { toBlobURL, fetchFile } = window.FFmpegUtil;
-
-            const ffmpeg = new FFmpeg();
-            ffmpeg.on('progress', ({ progress }) => onProgress(Math.max(0, Math.min(1, progress))));
-            const core = root + 'core@0.12.6/dist/umd';
-            await ffmpeg.load({
-                coreURL: await toBlobURL(core + '/ffmpeg-core.js', 'text/javascript'),
-                wasmURL: await toBlobURL(core + '/ffmpeg-core.wasm', 'application/wasm'),
-                classWorkerURL: await toBlobURL(root + 'ffmpeg@0.12.10/dist/umd/814.ffmpeg.js', 'text/javascript')
-            });
-            await ffmpeg.writeFile('in.webm', await fetchFile(blob));
-            // CRF mode gives much sharper output than the previous "ultrafast" default
-            await ffmpeg.exec(['-i', 'in.webm',
-                               '-c:v', 'libx264', '-preset', MP4_PRESET, '-crf', MP4_CRF,
-                               '-pix_fmt', 'yuv420p',
-                               '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', 'out.mp4']);
-            const data = await ffmpeg.readFile('out.mp4');
-            return new Blob([data.buffer], { type: 'video/mp4' });
-        }
-
-        async function finishRecording() {
-            resultBlob = new Blob(recordedChunks, { type: recordedMime.split(';')[0] });
-            savePrompt.classList.remove('hidden');
-            saveVideoBtn.disabled = true;
-
-            if (resultBlob.size < 1000) {
-                alert(tr('recFailed'));
-            } else if (!recordedMime.includes('mp4')) {
-                try {
-                    resultInfo.textContent = tr('converting');
-                    resultBlob = await convertToMp4(resultBlob, p => {
-                        resultInfo.textContent = `${tr('convertingPct')} ${Math.round(p * 100)}%`;
-                    });
-                    recordedMime = 'video/mp4';
-                } catch (err) {
-                    console.error(err);
-                    alert(tr('convertFail'));
-                }
-            }
-
-            resultUrl = URL.createObjectURL(resultBlob);
-            resultVideo.src = resultUrl;
-            resultInfo.textContent = `${(resultBlob.size / 1048576).toFixed(1)} MB · ${recordedMime.split(';')[0]}`;
-            saveVideoBtn.disabled = false;
-        }
-
-        function setupRecorder() {
-            if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
-                alert(tr('noRecord'));
-                return;
-            }
-
-            const stream = canvas.captureStream(VIDEO_FPS);
-            const audioDestination = audioContext.createMediaStreamDestination();
-            fadeGain.connect(audioDestination);
-            audioDestination.stream.getAudioTracks().forEach(t => stream.addTrack(t));
-
-            const mimeTypes = [
-                'video/mp4;codecs=avc1.640028,mp4a.40.2',
-                'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-                'video/mp4;codecs=avc1,mp4a.40.2',
-                'video/mp4',
-                'video/webm;codecs=vp9,opus',
-                'video/webm;codecs=vp8,opus',
-                'video/webm'
-            ];
-            const supported = mimeTypes.filter(t => MediaRecorder.isTypeSupported(t));
-
-            // Try the best combination first, then fall back so the recorder
-            // still starts on weaker machines / older Electron builds.
-            const attempts = [];
-            for (const bitrate of VIDEO_BITRATES) {
-                for (const mime of supported) attempts.push({ mime, bitrate });
-                attempts.push({ mime: null, bitrate });
-            }
-            attempts.push({ mime: null, bitrate: null });
-
-            mediaRecorder = null;
-            for (const a of attempts) {
-                try {
-                    const opts = { audioBitsPerSecond: 192000 };
-                    if (a.mime) opts.mimeType = a.mime;
-                    if (a.bitrate) opts.videoBitsPerSecond = a.bitrate;
-                    mediaRecorder = new MediaRecorder(stream, opts);
-                    recordedMime = a.mime || mediaRecorder.mimeType || 'video/webm';
-                    break;
-                } catch (e) {
-                    mediaRecorder = null;
-                }
-            }
-
-            if (!mediaRecorder) {
-                alert(tr('noRecord'));
-                return;
-            }
-
-            recordedChunks = [];
-            mediaRecorder.ondataavailable = e => {
-                if (e.data && e.data.size > 0) recordedChunks.push(e.data);
-            };
-            mediaRecorder.onerror = e => console.error('MediaRecorder error', e);
-            mediaRecorder.onstop = finishRecording;
-
-            mediaRecorder.start(1000);
-            recordingIndicator.classList.remove('hidden');
-        }
-
-        // ---------- Save ----------
-        saveVideoBtn.addEventListener('click', () => {
-            if (!resultUrl) return;
-            const a = document.createElement('a');
-            a.href = resultUrl;
-            a.download = 'music-visualization.' + (recordedMime.includes('mp4') ? 'mp4' : 'webm');
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-        });
-
-        // ---------- Main loop ----------
-        function frame(now) {
-            if (!running) return;
-            requestAnimationFrame(frame);
-
-            const dt = Math.min(3, (now - lastTime) / 16.67);
-            lastTime = now;
-
-            analyser.getByteFrequencyData(dataArray);
-
-            songTime = Math.max(0, audioContext.currentTime - startTime);
-
-            const avgBins = (a, b) => {
-                let s = 0;
-                for (let i = a; i < b; i++) s += dataArray[i];
-                return s / (b - a);
-            };
-            const low  = avgBins(0, 20);
-            const mid  = avgBins(20, 100);
-            const high = avgBins(100, 200);
-
-            kick = clamp01((low - 60) / 120);
-            blur = clamp01((mid - 35) / 150);
-            fire = clamp01((high - 70) / 130);
-
-            // === BASS-DRIVEN CARD SCALE ===
-            const bassRaw = clamp01((low - 45) / 130);
-
-            const attack  = 0.65;
-            const release = 0.14;
-            const k = bassRaw > bassSmooth ? attack : release;
-            bassSmooth += (bassRaw - bassSmooth) * (1 - Math.pow(1 - k, dt));
-            bassSmooth = clamp01(bassSmooth);
-
-            const targetScale = CARD_REST + bassSmooth * CARD_SWING;
-            cardScale += (targetScale - cardScale) * (1 - Math.pow(0.35, dt));
-
-            const breathe = Math.sin(now * 0.0018) * CARD_BREATHE;
-
-            if (songTime > T.fadeEnd && kick > 0.4 && Math.random() > 0.6) spawnParticles(kick);
-            updateParticles(dt);
-
-            draw(breathe);
-        }
-
-        function spawnParticles(intensity) {
-            const count = Math.floor(intensity * 28);
-            for (let i = 0; i < count && particles.length < 500; i++) {
-                const dur = 1 + Math.random() * 2;
-                particles.push({
-                    x0: Math.random() * W,
-                    y0: H + 10,
-                    dx: -150 + Math.random() * 300,
-                    dy: -(450 + Math.random() * 750),
-                    size: 4 + Math.random() * 10,
-                    age: 0,
-                    life: dur * 60,
-                    // Red-orange embers matching the red theme
-                    hue: 350 + Math.random() * 25,
-                    x: 0, y: 0, k: 0
-                });
-            }
-        }
-
-        function updateParticles(dt) {
-            for (let i = particles.length - 1; i >= 0; i--) {
-                const p = particles[i];
-                p.age += dt;
-                const u = p.age / p.life;
-                if (u >= 1) { particles.splice(i, 1); continue; }
-                const e = 1 - Math.pow(1 - u, 3);
-                p.x = p.x0 + p.dx * e;
-                p.y = p.y0 + p.dy * e;
-                p.k = u;
-            }
-        }
-
-        function draw(breathe = 0) {
-            const t = songTime;
-            const darkAlpha = 1 - easeInOutCubic(clamp01((t - T.fadeStart) / (T.fadeEnd - T.fadeStart)));
-            const cardP = clamp01((t - T.cardStart) / (T.cardEnd - T.cardStart));
-
-            ctx.fillStyle = '#000';
-            ctx.fillRect(0, 0, W, H);
-
-            if (darkAlpha < 0.999) {
-                drawScene(cardP, breathe);
-                if (darkAlpha > 0.001) {
-                    ctx.fillStyle = `rgba(0,0,0,${darkAlpha})`;
-                    ctx.fillRect(0, 0, W, H);
-                }
-            }
-            drawBrand(t);
-        }
-
-        function drawBrand(t) {
-            const moveP = easeInOutCubic(clamp01((t - T.moveStart) / (T.moveEnd - T.moveStart)));
-            const size = (92 + (52 - 92) * moveP) * (1 + kick * 0.03 * moveP);
-            const y = H / 2 + (210 - H / 2) * moveP;
-
-            ctx.save();
-            ctx.font = `bold ${size}px Arial, sans-serif`;
-            ctx.textBaseline = 'middle';
-            ctx.textAlign = 'left';
-
-            const track = size * 0.09;
-            const chars = [...BRAND];
-            const widths = chars.map(c => ctx.measureText(c).width);
-            const total = widths.reduce((a, b) => a + b, 0) + track * (chars.length - 1);
-            let x = (W - total) / 2;
-
-            chars.forEach((ch, i) => {
-                const w = widths[i];
-                const p = clamp01((t - T.textIn - i * 0.055) / 0.45);
-                if (p > 0 && ch !== ' ') {
-                    ctx.save();
-                    ctx.globalAlpha = clamp01(p * 3);
-                    ctx.translate(x + w / 2, y + (1 - p) * size * 0.3);
-                    const s = easeOutBack(p, 2.4);
-                    ctx.scale(s, s);
-                    // Soft red glow behind the brand text
-                    ctx.shadowColor = `rgba(${RED_RGB},0.75)`;
-                    ctx.shadowBlur = 40 * (1 - moveP * 0.75);
-                    ctx.fillStyle = '#fff';
-                    ctx.fillText(ch, -w / 2, 0);
-                    ctx.restore();
-                }
-                x += w + track;
-            });
-
-            if (moveP > 0.6) {
-                const lp = clamp01((moveP - 0.6) / 0.4);
-                ctx.globalAlpha = lp;
-                ctx.fillStyle = RED;
-                const lw = 90 * lp;
-                ctx.fillRect(W / 2 - lw / 2, y + size * 0.75, lw, 4);
-            }
-            ctx.restore();
-        }
-
-        function drawScene(cardP, breathe) {
-            const bgScale = 1 + kick * 0.12;
-            ctx.save();
-            ctx.translate(W / 2, H / 2);
-            ctx.scale(bgScale, bgScale);
-            ctx.translate(-W / 2, -H / 2);
-            ctx.drawImage(bgCanvas, 0, 0);
-
-            if (blur > 0.01) {
-                ctx.globalAlpha = Math.min(1, blur);
-                ctx.imageSmoothingEnabled = true;
-                ctx.imageSmoothingQuality = 'high';
-                ctx.drawImage(blurCanvas, 0, 0, W, H);
-                ctx.globalAlpha = 1;
-            }
-            ctx.restore();
-
-            // === DARKER BACKGROUND ===
-            // Higher number = darker. Tweak these two values if you want it lighter/darker.
-            const brightness = Math.min(1, 0.30 + kick * 0.22);
-            ctx.fillStyle = `rgba(0,0,0,${1 - brightness})`;
-            ctx.fillRect(0, 0, W, H);
-
-            // Red glow on highs
-            if (fire > 0.01) {
-                const g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, H * 0.6);
-                g.addColorStop(0, `rgba(${RED_RGB},${fire * 0.32 * 0.7})`);
-                g.addColorStop(0.3, `rgba(180,0,30,${fire * 0.22 * 0.7})`);
-                g.addColorStop(0.7, 'rgba(0,0,0,0)');
-                ctx.save();
-                ctx.globalCompositeOperation = 'screen';
-                ctx.fillStyle = g;
-                ctx.fillRect(0, 0, W, H);
-                ctx.restore();
-            }
-
-            for (const p of particles) {
-                ctx.globalAlpha = 1 - p.k;
-                ctx.fillStyle = `hsl(${p.hue}, 100%, 55%)`;
-                ctx.beginPath();
-                ctx.arc(p.x, p.y, p.size * (1 - 0.8 * p.k) / 2, 0, Math.PI * 2);
-                ctx.fill();
-            }
-            ctx.globalAlpha = 1;
-
-            if (cardP > 0) {
-                const travel = H / 2 + CARD_H * CARD_REST * 1.45 / 2 + 60;
-                const offsetY = (1 - easeOutBack(cardP, 0.8)) * travel;
-                const alpha = clamp01(cardP * 2.5);
-
-                ctx.save();
-                ctx.globalAlpha = alpha;
-                drawCard(offsetY, breathe);
-                ctx.restore();
-            }
-        }
-
-        function drawCard(offsetY, breathe) {
-            ctx.save();
-            ctx.translate(W / 2, H / 2 + offsetY);
-
-            const finalScale = cardScale + breathe;
-            const sx = finalScale;
-            const sy = 1 + (finalScale - 1) * 1.15;
-            ctx.scale(sx, sy);
-
-            ctx.translate(-CARD_W / 2, -CARD_H / 2);
-
-            // Card body
-            ctx.save();
-            ctx.shadowColor = `rgba(${RED_RGB},${0.25 + bassSmooth * 0.45})`;
-            ctx.shadowBlur = 40 + kick * 80;
-            ctx.shadowOffsetY = 20;
-            ctx.fillStyle = 'rgba(18,18,18,0.9)';
-            roundedRect(ctx, 0, 0, CARD_W, CARD_H, 36);
-            ctx.fill();
-            ctx.restore();
-
-            // Red glowing edge, pulses with bass
-            ctx.strokeStyle = `rgba(${RED_RGB},${0.2 + bassSmooth * 0.7})`;
-            ctx.lineWidth = 3;
-            roundedRect(ctx, 1, 1, CARD_W - 2, CARD_H - 2, 36);
-            ctx.stroke();
-
-            // Cover
-            const coverSize = 460;
-            const cx = (CARD_W - coverSize) / 2, cy = 60;
-            ctx.save();
-            ctx.shadowColor = 'rgba(0,0,0,0.5)';
-            ctx.shadowBlur = 30;
-            ctx.shadowOffsetY = 10;
-            roundedRect(ctx, cx, cy, coverSize, coverSize, 24);
-            ctx.fillStyle = '#111';
-            ctx.fill();
-            ctx.restore();
-
-            ctx.save();
-            roundedRect(ctx, cx, cy, coverSize, coverSize, 24);
-            ctx.clip();
-            const cs = 1 + kick * 0.10;
-            ctx.translate(CARD_W / 2, cy + coverSize / 2);
-            ctx.scale(cs, cs);
-            ctx.drawImage(coverCanvas, -coverSize / 2, -coverSize / 2, coverSize, coverSize);
-            ctx.restore();
-
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'alphabetic';
-
-            // OUT NOW! — red
-            ctx.fillStyle = RED;
-            ctx.font = 'bold 48px Arial, sans-serif';
-            if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
-            ctx.fillText('OUT NOW!', CARD_W / 2 + 2, 592);
-            if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-
-            // Track name
-            ctx.fillStyle = '#fff';
-            fitFont(trackName.toUpperCase(), 'bold', 84, CARD_W - 80);
-            ctx.fillText(trackName.toUpperCase(), CARD_W / 2, 695);
-
-            // Artist
-            ctx.fillStyle = 'rgba(255,255,255,0.8)';
-            fitFont(authorName, 'normal', 40, CARD_W - 80);
-            ctx.fillText(authorName, CARD_W / 2, 760);
-
-            // Platform icons
-            const spacing = 100;
-            ctx.fillStyle = '#fff';
-            ctx.textBaseline = 'middle';
-            icons.forEach((icon, i) => {
-                ctx.font = icon.font;
-                ctx.fillText(icon.ch, CARD_W / 2 + (i - (icons.length - 1) / 2) * spacing, 850);
-            });
-
-            ctx.restore();
-        }
-
-        // ---------- Init ----------
-        applyLang();
-    </script>
+    <label>Текст під лого<input type="text" id="label" maxlength="40" value="" placeholder="Назва лейблу" autocomplete="off"></label>
+    <small>Найкраще PNG з прозорим фоном. Лого виїжджає знизу, летить у камеру і на ударі відкриває візуалізацію.</small>
+  </section>
+  <section>
+    <h2>Шматок треку</h2>
+    <canvas id="wave" aria-hidden="true"></canvas>
+    <label><span id="sLbl">Початок</span><input type="range" id="start" min="0" max="1" step="0.1" value="0"></label>
+    <div class="row" id="len"></div>
+    <label><span id="hLbl">Чутливість до ударів</span><input type="range" id="sens" min="1" max="5" step="1" value="3"></label>
+  </section>
+  <section><h2>Смуги</h2><div class="row" id="style"></div></section>
+  <section><h2>Ефекти</h2><div class="row" id="fx"></div>
+    <div class="row"><button id="fxOff">Вимкнути всі ефекти</button></div>
+    <label>Сила ударів<input type="range" id="power" min="0.2" max="2" step="0.1" value="1"></label>
+  </section>
+  <section><h2>Фон</h2><div class="row" id="bg"></div></section>
+  <section><h2>Формат</h2><div class="row" id="ratio"></div><div class="row" id="q"></div><div class="row" id="fps"></div></section>
+  <section>
+    <h2>Вигляд</h2>
+    <div class="two">
+      <label>Колір<input type="color" id="color" value="#ff2d4d"></label>
+      <label>Шрифт<select id="font"><option value="Oswald">Oswald</option><option value="Manrope">Manrope</option><option value="Unbounded">Unbounded</option></select></label>
+    </div>
+  </section>
+  <small>Відео складається кадр за кадром, тому воно плавне, навіть якщо перегляд на телефоні трохи смикається. Поки воно робиться, не згортай сторінку. Трек, обкладинка й лого не покидають твій пристрій.</small>
+</div>
+</main>
+<script src="analysis.js"></script>
+<script src="save.js"></script>
+<script src="lang.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), view=$('cv'), vg=view.getContext('2d',{alpha:false});
+/* cv is whatever is being drawn on: the light on-screen canvas, or the full-size one while a video is made */
+let cv=view,g=vg,side=540;
+const S={style:'around',ratio:'9:16',len:'30',q:'1080',fps:'60',intro:'on',bg:'sharp',fx:{zoom:1,blur:1,shock:1,flash:1,dust:1,wave:0,shake:0,glitch:0}};
+const FIELDS=['title','artist','label','power','sens','color','font'];
+const OPTS={style:[['around','Навколо квадрата'],['bottom','Знизу'],['none','Без смуг']],
+  intro:[['on','З інтро'],['off','Без інтро']],bg:[['sharp','Чітка обкладинка'],['soft','Розмита']],
+  ratio:[['9:16','9:16'],['1:1','1:1'],['16:9','16:9']],q:[['1080','1080p'],['720','720p, швидше']],fps:[['60','60 кадрів'],['30','30 кадрів, швидше']],
+  len:[['10','10 с'],['15','15 с'],['30','30 с'],['60','60 с'],['all','Весь трек']],
+  fx:[['zoom','Зум'],['blur','Розмиття'],['shock','Ударна хвиля'],['flash','Спалах'],['dust','Іскри'],['wave','Хвиля'],['shake','Тряска'],['glitch','Глітч']]};
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let ac,out,fade,dest,src=null,buf=null,A=null,hits=[],sums=[],reveal=0,land0=.5,peaks=[],t0=0,rec=null,chunks=[],blob=null,ext='mp4',cancel=false,lock=null,busy=false,dirty=true,logo=null;
+const N=48,bands=new Float32Array(N);
+
+const say=(t,bad,...v)=>{put($('msg'),t,...v);$('msg').className=bad?'bad':''};
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+
+/* ---- saved settings ---- */
+const state=()=>({S,f:Object.fromEntries(FIELDS.map(i=>[i,$(i).value]))});
+const keep=()=>{try{localStorage.setItem('de-viz',JSON.stringify(state()))}catch(e){}window.claude?.hot?.snapshot?.(state)};
+function restore(d){if(!d?.S)return;
+  for(const k of['style','ratio','len','q','fps','intro','bg'])if(OPTS[k].some(o=>o[0]===d.S[k]))S[k]=d.S[k];
+  for(const k in S.fx)if(d.S.fx?.[k]!=null)S.fx[k]=d.S.fx[k]?1:0;
+  for(const i of FIELDS)if(d.f?.[i]!=null){$(i).value=d.f[i];if(i==='font'&&!$(i).value)$(i).value='Oswald'}}
+
+/* ---- option buttons ---- */
+function buttons(){for(const k in OPTS){$(k).innerHTML=OPTS[k].map(([v,l])=>`<button data-v="${v}" aria-pressed="${k==='fx'?!!S.fx[v]:S[k]===v}">${T(l)}</button>`).join('');[...$(k).children].forEach((b,i)=>put(b,OPTS[k][i][1]));
+  $(k).onclick=e=>{const v=e.target.dataset.v;if(!v||rec)return;
+    if(k==='fx')S.fx[v]=S.fx[v]?0:1;else S[k]=v;
+    for(const b of $(k).children)b.setAttribute('aria-pressed',k==='fx'?!!S.fx[b.dataset.v]:S[k]===b.dataset.v);
+    if(k==='ratio')size();if(k==='len'||k==='intro'){if(k==='intro'&&buf)toDrop();range();if(src)start()}dirty=true;keep()}}}
+function full(c,s){const[a,b]=S.ratio.split(':').map(Number),m=Math.min(a,b);c.width=Math.round(s*a/m/2)*2;c.height=Math.round(s*b/m/2)*2}
+function size(){full(view,self.RENDER?+S.q:side);dirty=true}
+
+/* ---- art: default cover, blurred backdrop ---- */
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+let art=mk(900,900),back;
+function moon(){const c=art.getContext('2d');let k=c.createLinearGradient(0,0,0,900);k.addColorStop(0,'#12060f');k.addColorStop(1,'#6e0f25');c.fillStyle=k;c.fillRect(0,0,900,900);
+  k=c.createRadialGradient(400,330,20,450,390,270);k.addColorStop(0,'#ff8a7a');k.addColorStop(1,'#d01f3c');c.fillStyle=k;c.beginPath();c.arc(450,390,260,0,7);c.fill();
+  c.fillStyle='rgba(110,10,35,.35)';for(const[x,y,r]of[[360,300,44],[540,350,62],[430,480,36],[590,500,24]]){c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+  c.fillStyle='#3a0a1c';c.beginPath();c.moveTo(0,720);c.quadraticCurveTo(200,600,460,700);c.quadraticCurveTo(700,780,900,640);c.lineTo(900,900);c.lineTo(0,900);c.fill();
+  c.fillStyle='#0a0409';c.beginPath();c.moveTo(0,900);c.lineTo(0,800);c.quadraticCurveTo(180,770,270,740);
+  for(const[x,y,w]of[[290,520,60],[370,420,76],[470,560,90],[580,470,56]]){c.lineTo(x,740);c.lineTo(x,y);c.lineTo(x-10,y);c.lineTo(x+w/2,y-110);c.lineTo(x+w+10,y);c.lineTo(x+w,y);c.lineTo(x+w,640)}
+  c.lineTo(650,740);c.quadraticCurveTo(780,770,900,820);c.lineTo(900,900);c.fill();
+  c.fillStyle='#ffb45e';for(const[x,y]of[[314,570],[400,480],[400,560],[508,610],[602,530]]){c.beginPath();c.arc(x,y,8,Math.PI,0);c.rect(x-8,y,16,20);c.fill()}
+  c.fillStyle='#0a0409';for(const[x,y,s]of[[640,230,1],[220,260,.7],[720,330,.6]]){c.beginPath();c.moveTo(x-60*s,y-14*s);c.quadraticCurveTo(x-25*s,y-26*s,x-8*s,y-4*s);c.lineTo(x,y-10*s);c.lineTo(x+8*s,y-4*s);c.quadraticCurveTo(x+25*s,y-26*s,x+60*s,y-14*s);c.quadraticCurveTo(x+30*s,y-4*s,x,y+22*s);c.quadraticCurveTo(x-30*s,y-4*s,x-60*s,y-14*s);c.fill()}
+}
+/* Safari has no canvas blur filter, so blur by shrinking and growing in steps */
+function blur(){let a=art;for(const s of[512,256,128,64,32]){const b=mk(s,s);b.getContext('2d').drawImage(a,0,0,s,s);a=b}
+  for(const s of[64,128,256,512]){const b=mk(s,s),c=b.getContext('2d');c.imageSmoothingQuality='high';c.drawImage(a,0,0,s,s);let n=1;for(const q of[1.2,2.4])for(let i=0;i<8;i++){c.globalAlpha=1/++n;c.drawImage(a,Math.cos(i*.785)*q*2,Math.sin(i*.785)*q*2,s,s)}a=b}back=a}
+/* a soft copy of a transparent picture, for the logo's blur */
+function soften(c,k){const s=Math.max(8,Math.round(c.width/k));let a=c;for(let w=c.width/2;w>s;w/=2){const b=mk(w|0,w|0);b.getContext('2d').drawImage(a,0,0,w|0,w|0);a=b}
+  const m=mk(s,s);m.getContext('2d').drawImage(a,0,0,s,s);const o=mk(c.width,c.width),x=o.getContext('2d');x.imageSmoothingQuality='high';x.globalCompositeOperation='lighter';
+  for(let i=0;i<9;i++){const q=i?c.width/s*.7:0;x.globalAlpha=1/9;x.drawImage(m,Math.cos(i*.785)*q,Math.sin(i*.785)*q,c.width,c.width)}return o}
+let card=null,cardSoft=null,cardR=null,cardC=null;
+function makeCard(){card=mk(1000,1000);const c=card.getContext('2d'),cap=($('label').value.trim()||(logo?'':$('artist').value)).toUpperCase();c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff';
+  if(logo){const box=cap?640:820,k=Math.min(box/logo.width,box/logo.height),w=logo.width*k,h=logo.height*k;c.imageSmoothingQuality='high';c.drawImage(logo,500-w/2,(cap?430:500)-h/2,w,h)}
+  if(cap){let p=logo?92:190;do{c.font=`700 ${p}px Oswald, sans-serif`;p*=.94}while(c.measureText(cap).width>940&&p>20);c.fillText(cap,500,logo?860:500)}
+  cardSoft=soften(card,34);[cardR,cardC]=['#f00','#0ff'].map(q=>{const o=mk(1000,1000),x=o.getContext('2d');x.drawImage(card,0,0);x.globalCompositeOperation='multiply';x.fillStyle=q;x.fillRect(0,0,1000,1000);x.globalCompositeOperation='destination-in';x.drawImage(card,0,0);return o});small=null;kit.key='';dirty=true}
+let small=null;
+/* a half-size set of the logo pictures is enough for the on-screen canvas */
+const cards=()=>{if(Math.min(cv.width,cv.height)>700)return[card,cardSoft,cardR,cardC];return small??=[card,cardSoft,cardR,cardC].map(c=>{const o=mk(500,500);o.getContext('2d').drawImage(c,0,0,500,500);return o})};
+
+/* ---- drawing: every frame depends only on the time t inside the clip ---- */
+const rgba=(h,a)=>`rgba(${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)},${a})`;
+const cl=v=>Math.max(0,Math.min(1,v)),sm=(v,a,b)=>{v=cl((v-a)/(b-a));return v*v*(3-2*v)},hash=n=>{const x=Math.sin(n*127.1+11.7)*43758.5453;return x-Math.floor(x)};
+function words(str,y,px,w,fam,col,W){let p=px;g.textAlign='center';g.textBaseline='middle';if(fam==='Oswald')str=str.toUpperCase();do{g.font=`${w} ${p}px ${fam}, sans-serif`;p*=.94}while(g.measureText(str).width>W*.88&&p>10);g.fillStyle=col;g.fillText(str,W/2,y)}
+/* index of the last hit at or before track time x */
+function last(x){let a=0,b=hits.length;while(a<b){const m=a+b>>1;hits[m].t<=x?a=m+1:b=m}return a-1}
+function pulse(x){const i=last(x+.006);let v=0;for(let k=i;k>=0&&k>i-3;k--){const h=hits[k],gap=(hits[k+1]?.t??h.t+1)-h.t,tau=Math.max(.06,Math.min(.15,gap*.36));v=Math.max(v,h.s*Math.exp(-Math.max(0,x-h.t)/tau))}return{v,i}}
+/* costly things (glow, shadow, shading, scaled cover, lettering) are painted once and then only stamped */
+const kit={key:'',txt:''};
+function prepare(W,H,u,cy,base,col){const key=[W,H,col,S.bg].join();if(kit.key===key)return;kit.key=key;kit.txt='';
+  let c=kit.glow=mk(256,256),x=c.getContext('2d'),q=x.createRadialGradient(128,128,128*.28,128,128,128);for(let i=0;i<=8;i++)q.addColorStop(i/8,rgba(col,Math.pow(1-i/8,1.25)));x.fillStyle=q;x.fillRect(0,0,256,256);
+  c=kit.shadow=mk(300,300);x=c.getContext('2d');x.shadowColor='rgba(0,0,0,.75)';x.shadowBlur=22;x.fillStyle='#000';x.fillRect(50,50,200,200);
+  c=kit.shade=mk(4,256);x=c.getContext('2d');q=x.createLinearGradient(0,0,0,256);q.addColorStop(0,'rgba(5,3,7,0)');q.addColorStop(1,'rgba(5,3,7,.8)');x.fillStyle=q;x.fillRect(0,0,4,256);
+  const fit=(im,s)=>{s=Math.min(im.width,Math.ceil(s));let a=im;while(a.width/2>s){const b=mk(a.width/2|0,a.width/2|0);b.getContext('2d').drawImage(a,0,0,b.width,b.width);a=b}if(a.width===s)return a;const o=mk(s,s),y=o.getContext('2d');y.imageSmoothingQuality='high';y.drawImage(a,0,0,s,s);return o};
+  kit.back=fit(S.bg==='sharp'?art:back,Math.max(W,H)*1.12);kit.art=fit(art,base*2.12);
+  const k=W>H?1/4:1/3;kit.soft=mk(Math.round(W*k),Math.round(H*k));kit.sg=kit.soft.getContext('2d',{alpha:false})}
+/* title and artists as one picture, repainted only when they change */
+function lettering(W,u,tall){const f=$('font').value,key=[$('title').value,$('artist').value,f].join('\n');if(kit.txt===key)return;kit.txt=key;
+  const z=1.12,c=kit.text=mk(Math.ceil(W*z),Math.ceil(260*u*z)),o=g;g=c.getContext('2d');g.scale(z,z);const y=90*u;
+  words($('title').value,y,(tall?92:80)*u,f==='Oswald'?700:800,f,'#fff',W);words($('artist').value,y+(tall?88:74)*u,42*u,f==='Oswald'?500:700,f==='Unbounded'?'Manrope':f,'rgba(255,255,255,.85)',W);g=o}
+/* zoom blur is built on a small copy of the frame and laid over the sharp one */
+function zoomBlur(k,n,a){const W=cv.width,H=cv.height,s=kit.soft,x=kit.sg,w=s.width,h=s.height;x.globalAlpha=1;x.drawImage(cv,0,0,w,h);for(let i=1;i<=n;i++){const z=1+k*i/n;x.globalAlpha=.5/(1+i*.3);x.drawImage(s,-(z-1)*w/2,-(z-1)*h*.42,w*z,h*z)}
+  g.imageSmoothingQuality='high';g.globalAlpha=a;g.drawImage(s,0,0,W,H);g.globalAlpha=1}
+
+function scene(t,x,age){
+  const W=cv.width,H=cv.height,u=Math.min(W,H)/1080,col=$('color').value,P=+$('power').value,F=S.fx,tall=H>W,wide=W>H;
+  const p=A?pulse(x):{v:.25,i:-1},e=Math.min(1.4,p.v*P),cx=W/2,cy=H*(tall?.42:.42),base=(tall?330:250)*u,h=base*(1+(F.zoom?.13*e:0));
+  if(A){const f=Math.max(0,Math.min(A.frames-1.001,x*A.fps)),i=f|0,m=f-i,j=Math.min(A.frames-1,i+1);for(let b=0;b<N;b++)bands[b]=(A.bands[i*N+b]*(1-m)+A.bands[j*N+b]*m)/255*(.62+.38*Math.min(1,p.v))}
+  else for(let b=0;b<N;b++)bands[b]=.25+.2*Math.sin(b*.5);
+  prepare(W,H,u,cy,base,col);
+  const land=age>=0?.6*Math.exp(-age/.1):.6;
+  g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';
+  let sx=0,sy=0;if(F.shake&&p.i>=0){const d=x-hits[p.i].t,a=hash(p.i)*6.283,k=30*u*e*Math.cos(d*62);sx=Math.cos(a)*k;sy=Math.sin(a)*k;g.translate(sx,sy)}
+  const sharp=S.bg==='sharp',bs=Math.max(W,H)*(1.1+(F.zoom?.07*e:0)+land*.25);g.imageSmoothingQuality='high';g.drawImage(kit.back,cx-bs/2,H/2-bs/2,bs,bs);
+  g.fillStyle=`rgba(5,3,7,${(sharp?.62:.4)-.14*Math.min(1,e)})`;g.fillRect(-90*u,-90*u,W+180*u,H+180*u);
+  g.globalAlpha=.16+.42*Math.min(1,e);g.drawImage(kit.glow,cx-base*2.5,cy-base*2.5,base*5,base*5);g.globalAlpha=1;
+  g.drawImage(kit.shade,-90*u,cy+base,W+180*u,H-cy-base+90*u);
+  if(F.dust){const run=t*.03+(p.i>=0?(sums[p.i-1]||0)+hits[p.i].s*(1-Math.exp(-(x-hits[p.i].t)/.12)):0)*.028;g.fillStyle=col;for(let i=0;i<56;i++){const z=.35+hash(i+.5),y=1.04-((hash(i+9)+run*z)%1)*1.08,q=(2.4+z*4.6)*u;g.globalAlpha=(.22+.5*Math.min(1,e))*z*.8;g.fillRect(hash(i+77)*W-q/2,y*H-q/2,q,q)}g.globalAlpha=1}
+  g.lineCap='butt';g.lineJoin='miter';
+  if(F.wave)for(const[wd,al,ph,m]of[[22,.18,0,1.1],[10,.4,1.4,-.8],[5,1,0,1]]){g.lineWidth=wd*u;g.strokeStyle=al<1?rgba(col,al):'#fff';g.beginPath();for(let i=0;i<=90;i++){const q=i/90,en=Math.sin(q*Math.PI),y=(Math.sin(q*15+t*2.2+ph)+.45*Math.sin(q*31-t*3.1+ph))*(.06+.5*Math.min(1.1,e))*base*m*(.3+.7*en);g[i?'lineTo':'moveTo'](q*W,cy+y)}g.stroke()}
+  if(F.shock)for(let q=p.i;q>=0&&q>p.i-3;q--){const d=(x-hits[q].t)/.5;if(d<0||d>1||hits[q].s<.5)continue;const r=base*(1.02+1.5*(1-Math.pow(1-d,3)));g.lineWidth=(16*(1-d)+2)*u;g.strokeStyle=rgba(col,(1-d)*(1-d)*.85*hits[q].s*Math.min(1.2,P));g.strokeRect(cx-r,cy-r,2*r,2*r)}
+  if(S.style==='around'){const side=h+15*u,half=N/2,room=tall?W/2-side-14*u:base*.6;
+    /* bass sits in the middle of the lower and upper edges, highs on the sides */
+    for(const[grow,al]of[[5,.22],[0,1]]){g.fillStyle=al<1?rgba(col,al):col;const st=2*h/N,bw=st*.62;
+      for(let i=0;i<N;i++){const d=Math.abs(i-half+.5)-.5,a=bands[Math.min(N-1,d|0)],b=bands[Math.min(N-1,half+(d|0))],q=(i+.5)*st-h,l1=6*u+a*room,l2=6*u+b*room*.8,w=bw+grow*u;
+        g.fillRect(cx+q-w/2,cy+side,w,l1+grow*u);g.fillRect(cx+q-w/2,cy-side-l1-grow*u,w,l1+grow*u);g.fillRect(cx+side,cy+q-w/2,l2+grow*u,w);g.fillRect(cx-side-l2-grow*u,cy+q-w/2,l2+grow*u,w)}}}
+  g.drawImage(kit.shadow,cx-1.5*h,cy-1.5*h,3*h,3*h);
+  g.drawImage(kit.art,cx-h,cy-h,2*h,2*h);if(F.flash){g.fillStyle=`rgba(255,255,255,${.3*Math.min(1,e*e)})`;g.fillRect(cx-h,cy-h,2*h,2*h)}
+  g.lineWidth=(5+5*Math.min(1,e))*u;g.strokeStyle='#fff';g.strokeRect(cx-h,cy-h,2*h,2*h);
+  const ty=cy+base*(tall?1.95:1.84);
+  if(S.style==='bottom'){const w=Math.min(W*.86,1500*u),st=w/N,by=cy+base*(tall?1.62:1.42);for(let i=0;i<N;i++){const d=Math.abs(i-N/2+.5)-.5,a=6*u+bands[Math.min(N-1,Math.round(d*1.9))]*base*(tall?.4:.26);g.fillStyle=col;g.fillRect(cx-w/2+(i+.2)*st,by-a,st*.6,a);g.fillStyle=rgba(col,.3);g.fillRect(cx-w/2+(i+.2)*st,by+4*u,st*.6,a*.3)}}
+  g.setTransform(1,0,0,1,0,0);
+  if(F.glitch&&p.i>=0&&hits[p.i].s>.55){const d=x-hits[p.i].t;if(d<.11)for(let i=0;i<7;i++){const n=p.i*31+i*7+Math.floor(d/.034)*3,y=hash(n)*H*.92|0,hh=(14+hash(n+1)*80)*u|0;g.drawImage(cv,0,y,W,hh,(hash(n+2)-.5)*170*u*e,y,W,hh)}}
+  if(land>.015)zoomBlur(land*.9,8,cl(land/.12));else if(F.blur&&e>.1)zoomBlur(.07*e,3,.8*cl((e-.1)/.45));
+  const fl=(F.flash?.16*e*e:0)+(age>=0&&reveal>0?.55*Math.exp(-age/.06):0);if(fl>.01){g.globalCompositeOperation='lighter';g.fillStyle=`rgba(255,238,224,${Math.min(.6,fl)})`;g.fillRect(0,0,W,H);g.globalCompositeOperation='source-over'}
+  /* words are drawn after the blur so they stay readable, but scale, shake and land together with the square */
+  g.globalAlpha=age<0?0:sm(age,0,.12);if(g.globalAlpha>0){const k=Math.min(1.12,h/base)*(age<9?1+.9*Math.exp(-age/.085):1);g.translate(cx+sx,cy+sy);g.scale(k,k);g.translate(-cx,-cy);lettering(W,u,tall);g.drawImage(kit.text,0,ty-90*u,W,kit.text.height/kit.text.width*W);g.setTransform(1,0,0,1,0,0)}
+  g.globalAlpha=1;
+}
+
+/* where the logo is at time t: whips up from below on a stiff spring, drifts closer, draws back, then dives through the camera */
+const RUSH=.42;
+function pose(t){const W=cv.width,H=cv.height,size=Math.min(W,H)*.74,a=t-(land0-.131),d=a<0?1:Math.exp(-14*a)*Math.cos(12*a),z0=reveal-RUSH,p=cl((t-z0)/RUSH);
+  const e=A?pulse(clip().s+t).v:0,drift=1+.07*cl((t-land0)/Math.max(.1,z0-land0));
+  const pull=1-.13*sm(p,0,.42),dive=Math.exp(3.1*Math.pow(cl((p-.34)/.66),2.1));
+  return{y:H/2+d*(H/2+size*.55),s:size*drift*(1+.06*e*(t>land0+.1?1-p:0))*(1+.35*Math.max(0,d))*pull*dive,p,e,on:a>0}}
+function opening(t,x){
+  const W=cv.width,H=cv.height,u=Math.min(W,H)/1080,P=pose(t),{p,e}=P,dark=1-sm(p,.7,1),hit=t-land0,slam=hit>=0?Math.exp(-hit/.11):0,col=$('color').value;
+  if(dark<1)scene(t,x,-1);
+  g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.fillStyle=`rgba(0,0,0,${dark})`;g.fillRect(0,0,W,H);if(!P.on)return;
+  const gs=Math.hypot(W,H)*.62,ga=Math.min(.7,(.14+.5*slam+.28*e)*dark),glow=g.createRadialGradient(W/2,P.y,0,W/2,P.y,gs);for(let i=0;i<=10;i++)glow.addColorStop(i/10,rgba(col,(ga*Math.pow(1-i/10,3.2)).toFixed(4)));g.fillStyle=glow;g.fillRect(0,0,W,H);
+  /* square shock when it slams into place */
+  if(hit>=0&&hit<.4){const q=hit/.4,k=P.s*(.46+.75*(1-Math.pow(1-q,3)));for(const[w,a]of[[26,.2],[5,.8]]){g.lineWidth=(w*(1-q)+1)*u;g.strokeStyle=rgba(col,a*(1-q)*(1-q));g.strokeRect(W/2-k,H/2-k,2*k,2*k)}}
+  /* true motion blur: the average of where the logo was while the shutter stayed open */
+  const[C,CS,CR,CC]=cards(),big=C===card,shut=.026,Q=pose(t-shut),move=Math.abs(P.y-Q.y)+Math.abs(P.s-Q.s)*.5,n=Math.max(1,Math.min(big?16:9,Math.ceil(move/((big?7:12)*u)))),seen=1-sm(p,.8,1),split=(13*slam+9*e*(hit>.1?1:0)*(1-p)+46*sm(p,.4,.9))*u;
+  g.globalCompositeOperation='lighter';
+  const put=(im,s,xx,y,a)=>{g.globalAlpha=a;g.drawImage(im,W/2+xx-s/2,y-s/2,s,s)};
+  put(CS,P.s*1.03,0,P.y,seen*(.22+.5*slam+.3*e+.4*sm(p,.4,.8)));
+  for(let i=0;i<n;i++){const q=n>1?pose(t-shut*i/(n-1)):P;if(!q.on)continue;const a=seen/n;
+    if(split>.8){put(CR,q.s*(1+split/W*.5),-split,q.y,a);put(CC,q.s,split,q.y,a)}else put(C,q.s,0,q.y,a)}
+  g.globalCompositeOperation='source-over';g.globalAlpha=1}
+function paint(t){const x=clip().s+t;if(S.intro==='on'&&buf&&t<reveal)opening(t,x);else scene(t,x,S.intro==='on'&&buf?t-reveal:9)}
+/* the preview lowers its own resolution when the phone can't keep up; the video file is not affected */
+let seenAt=0,slow=0,count=0;
+function tick(now=0){requestAnimationFrame(tick);if(cv!==view)return;const gap=now-seenAt;seenAt=now;
+  if(src){if(gap<400){slow+=gap;if(++count===45){if(slow/count>37&&side>270&&!rec){side=side>400?400:270;size()}slow=count=0}}
+    const lag=rec?0:Math.min(.3,ac.outputLatency||ac.baseLatency||0),d=clip().d,t=Math.max(0,Math.min(d,ac.currentTime-t0-lag));paint(t);$('bar').firstChild.style.width=t/d*100+'%';if(rec)say('Записую: {0} з {1}. Не згортай сторінку.',0,fmt(t),fmt(d))}
+  else if(dirty){dirty=false;paint(still())}}
+/* the picture shown while stopped: just after a strong hit */
+const still=()=>{const l=clip(),h=hits.find(h=>h.t>l.s+(S.intro==='on'?reveal:0)+.7&&h.s>.8);return h?h.t-l.s+.035:reveal+1};
+
+/* ---- audio ---- */
+function audio(){if(ac)return;ac=new(window.AudioContext||webkitAudioContext)();fade=ac.createGain();dest=ac.createMediaStreamDestination();fade.connect(ac.destination);fade.connect(dest)}
+function clip(){const D=buf?buf.duration:1,want=S.len==='all'?D:Math.min(+S.len,D),s=S.len==='all'?0:Math.min(+$('start').value,Math.max(0,D-want));return{s,d:want}}
+/* sensitivity picks how strong a hit must be; the opening ends on the best hit near 2.5 s */
+function pick(){if(!A)return;const min=[.8,.62,.44,.3,.16][$('sens').value-1];hits=A.hits.filter(h=>h.s>=min);sums=[];hits.reduce((s,h,i)=>sums[i]=s+h.s,0);
+  const s=clip().s;let v=-1;reveal=Math.min(2.5,clip().d*.5);for(const h of hits){const d=h.t-s;if(d<1.9||d>3.4)continue;const w=h.s-.35*Math.abs(d-2.5)+(Math.abs(h.t-A.drop)<.02?1:0);if(w>v){v=w;reveal=d}}
+  /* the logo slams into place on a hit too */
+  land0=Math.min(.5,reveal*.3);v=-1;for(const h of hits){const d=h.t-s;if(d<.28||d>Math.min(.95,reveal-1))continue;if(h.s-.4*Math.abs(d-.5)>v){v=h.s-.4*Math.abs(d-.5);land0=d}}
+  if(S.intro!=='on')reveal=0;dirty=true}
+function toDrop(){const L=clip().d,D=buf.duration;$('start').max=Math.max(0,D-L).toFixed(2);$('start').value=Math.max(0,Math.min(D-L,A.drop-(S.intro==='on'?2.5:0)))}
+function range(){const D=buf?.duration||1;$('start').max=Math.max(0,D-clip().d).toFixed(1);const l=clip();$('start').disabled=!!rec||S.len==='all'||D<=l.d;put($('sLbl'),'Від {0} до {1}, увесь трек {2}',fmt(l.s),fmt(l.s+l.d),fmt(D));pick();
+  if(A){const n=hits.length,b=A.bpm;put($('hLbl'),()=>T('Чутливість до ударів: знайдено {0}',n)+(b?', '+T('темп {0} BPM',b):''))}wave()}
+function wave(){const c=$('wave'),r=devicePixelRatio||1,w=c.width=c.clientWidth*r,h=c.height=c.clientHeight*r,x=c.getContext('2d'),D=buf?.duration||1,l=clip();
+  x.fillStyle='rgba(200,30,58,.3)';x.fillRect(l.s/D*w,0,l.d/D*w,h);peaks.forEach((p,i)=>{const t=i/peaks.length*D;x.fillStyle=t>=l.s&&t<=l.s+l.d?'#ff6b7f':'#6d6379';const H=Math.max(2,p*h*.8);x.fillRect(i/peaks.length*w,(h-H)/2,w/peaks.length*.6,H)});
+  x.fillStyle='#fff';for(const q of hits)if(q.s>.7)x.fillRect(q.t/D*w,h-6*r,Math.max(1,r*.7),6*r)}
+let loads=0;
+async function load(b){const my=++loads,n=b.length,m=new Float32Array(n);for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c),k=1/b.numberOfChannels;for(let i=0;i<n;i++)m[i]+=d[i]*k}
+  const a=await analyseTrack(m,b.sampleRate,p=>{if(buf)say('Шукаю удари: {0}%',0,Math.round(p*100))});
+  if(my!==loads)return;buf=b;A=a;peaks=[];const k=140,s=Math.floor(n/k);for(let i=0;i<k;i++){let v=0;for(let j=0;j<s;j+=37)v=Math.max(v,Math.abs(m[i*s+j]));peaks.push(v)}toDrop();range()}
+function stop(){if(src){src.onended=null;try{src.stop()}catch(e){}src.disconnect();src=null}put($('play'),'Грати');$('bar').firstChild.style.width=0;dirty=true}
+async function start(){audio();if(ac.state!=='running')await ac.resume();if(!buf)await load(await demo());stop();const l=clip(),n=ac.createBufferSource();n.buffer=buf;n.connect(fade);t0=ac.currentTime+.06;
+  const G=fade.gain;G.cancelScheduledValues(0);G.setValueAtTime(1,t0);if(l.d>3){G.setValueAtTime(1,t0+l.d-.8);G.linearRampToValueAtTime(0,t0+l.d)}
+  n.start(t0,l.s,l.d);n.onended=()=>{if(src!==n)return;if(rec)finish();else stop()};src=n;put($('play'),'Стоп')}
+/* demo beat, synthesised so the page works before a track is added */
+async function demo(){const sr=44100,o=new OfflineAudioContext(1,sr*24,sr),q=60/140;const hit=(t,f1,f2,d,v,type='sine')=>{const s=o.createOscillator(),a=o.createGain();s.type=type;s.frequency.setValueAtTime(f1,t);s.frequency.exponentialRampToValueAtTime(f2,t+d*.5);a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(a).connect(o.destination);s.start(t);s.stop(t+d)};
+  const nb=o.createBuffer(1,sr*.2,sr),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+  for(let i=0;i*q/2<23.6;i++){const t=i*q/2;if(i>=11&&[0,3,6,10,13].includes((i-11)%16))hit(t,150,43,.42,.8);const s=o.createBufferSource(),a=o.createGain(),f=o.createBiquadFilter(),sn=i>=11&&(i-11)%8===4;s.buffer=nb;f.type='highpass';f.frequency.value=sn?1500:7500;a.gain.setValueAtTime(sn?.4:.1,t);a.gain.exponentialRampToValueAtTime(.001,t+(sn?.18:.05));s.connect(f).connect(a).connect(o.destination);s.start(t);
+    if(i%2===0){const n=[220,261.6,329.6,440,415.3,329.6,261.6,246.9][(i/2)%8];hit(t,n,n*.999,.5,.13,'triangle')}}
+  return o.startRendering()}
+
+/* ---- recording ---- */
+const TYPES=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'];
+const lockUI=v=>{for(const e of document.querySelectorAll('.ctl button,.ctl input,.ctl select'))e.disabled=v;$('play').disabled=v;put($('rec'),v?'Скасувати':'Зробити відео');if(!v)range()};
+const script=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=()=>{e.remove();no(Error('lib'))};document.head.append(e)});
+let kitLib;const videoLib=()=>kitLib??=script('lib/mediabunny.min.js').then(()=>self.Mediabunny).catch(e=>{kitLib=null;throw e});
+/* a pause that lets the page breathe and, unlike a timer, isn't slowed down */
+const breathe=()=>new Promise(r=>{const c=new MessageChannel;c.port1.onmessage=()=>{c.port1.close();r()};c.port2.postMessage(0)});
+/* the chosen piece of the track with its fade-out, as 48 kHz stereo */
+async function sound(l){const o=new OfflineAudioContext(2,Math.ceil(l.d*48000),48000),n=o.createBufferSource(),v=o.createGain();n.buffer=buf;n.connect(v).connect(o.destination);
+  if(l.d>3){v.gain.setValueAtTime(1,l.d-.8);v.gain.linearRampToValueAtTime(0,l.d)}n.start(0,l.s,l.d);return o.startRendering()}
+function show(b,e,W,H,fps){blob=b;ext=e;if($('vid').src)URL.revokeObjectURL($('vid').src);$('vid').src=URL.createObjectURL(b);$('out').hidden=false;
+  put($('info'),()=>[e.toUpperCase(),`${W}×${H}`,fps&&T('{0} кадрів/с',fps),T('{0} МБ',(b.size/1048576).toFixed(1))].filter(Boolean).join(', '));
+  say('Готово. Переглянь відео і збережи його.');$('out').scrollIntoView({block:'nearest',behavior:calm?'auto':'smooth'})}
+/* makes the file frame by frame: a slow phone takes longer, but no frame is ever lost.
+   Returns false when this browser can't do it, and then the live recording below takes over */
+async function build(){
+  if(!self.VideoEncoder)return false;
+  const M=await videoLib().catch(()=>null);if(!M)return false;
+  const c=mk(2,2),fps=+S.fps;full(c,+S.q);const W=c.width,H=c.height,bitrate=(S.q==='1080'?10e6:5.5e6)*(fps===60?1.35:1),codec=await M.getFirstEncodableVideoCodec(['avc','hevc','vp9'],{width:W,height:H,bitrate,frameRate:fps});
+  if(!codec)return false;
+  if(!await M.canEncodeAudio('aac',{numberOfChannels:2,sampleRate:48000,bitrate:192e3})){try{await script('lib/mediabunny-aac-encoder.min.js');self.MediabunnyAacEncoder.registerAacEncoder()}catch(e){return false}}
+  if(cancel)return true;
+  const l=clip(),pcm=await sound(l),out=new M.Output({format:new M.Mp4OutputFormat({fastStart:'in-memory'}),target:new M.BufferTarget()});
+  const video=new M.CanvasSource(c,{codec,bitrate,keyFrameInterval:1,latencyMode:'quality'}),track=new M.AudioBufferSource({codec:'aac',bitrate:192e3});
+  out.addVideoTrack(video,{frameRate:fps});out.addAudioTrack(track);
+  const n=Math.max(1,Math.round(l.d*fps)),began=performance.now();let seen=0,ok=false;
+  /* if the sound encoder is refused here, the live recording still works */
+  try{await out.start();await track.add(pcm);track.close()}catch(e){await out.cancel().catch(()=>{});return false}
+  try{cv=c;g=c.getContext('2d',{alpha:false});
+    for(let i=0;i<n&&!cancel;i++){paint(i/fps);await video.add(i/fps,1/fps);const now=performance.now();
+      if(now-seen>250){seen=now;vg.globalAlpha=1;vg.globalCompositeOperation='source-over';vg.setTransform(1,0,0,1,0,0);vg.drawImage(c,0,0,view.width,view.height);const q=(i+1)/n,left=Math.ceil((now-began)/1000*(1-q)/q);
+        $('bar').firstChild.style.width=q*100+'%';say(now-began>2000?'Роблю відео: {0}%, ще приблизно {1}. Не згортай сторінку.':'Роблю відео: {0}%. Не згортай сторінку.',0,Math.round(q*100),fmt(left))}
+      await breathe()}
+    if(cancel)return true;
+    say('Складаю файл…');video.close();await out.finalize();ok=true;show(new Blob([out.target.buffer],{type:'video/mp4'}),'mp4',W,H,fps);return true}
+  finally{cv=view;g=vg;dirty=true;if(!ok)await out.cancel().catch(()=>{})}}
+async function make(){
+  if(rec){cancel=true;if(rec==='file')say('Зупиняю…');else{say('Запис скасовано.');finish()}return}
+  if(busy)return;busy=true;cancel=false;let done=true;
+  try{audio();const awake=ac.state==='running'?0:ac.resume().catch(()=>{});if(!buf)await load(await demo());stop();rec='file';lockUI(true);say('Готую відео…');
+    try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
+    await document.fonts.ready;done=await build();if(cancel)say('Відео скасовано.')}
+  catch(e){say(/memory|allocation/i.test(e?.message)?'Телефону не вистачило пам’яті. Вибери 720p або коротший шматок.':'Не вдалося зробити відео: {0}. Спробуй 720p або 30 кадрів.',1,e?.message||e)}
+  finally{rec=null;busy=false;lock?.release?.().catch(()=>{});lock=null;lockUI(false);$('bar').firstChild.style.width=0}
+  if(!done&&!cancel)await record()}
+/* fallback for browsers without frame-by-frame encoding: records the screen canvas live */
+async function record(){
+  if(rec){cancel=true;say('Запис скасовано.');finish();return}
+  if(busy)return;
+  const type=window.MediaRecorder&&cv.captureStream&&TYPES.find(t=>MediaRecorder.isTypeSupported(t));
+  if(!type)return say('Цей браузер не вміє записувати відео. Відкрий сторінку в Safari або Chrome.',1);
+  busy=true;
+  try{audio();if(ac.state!=='running')await ac.resume();if(!buf)await load(await demo());stop();await document.fonts.ready;full(view,S.q==='1080'?1080:720);
+    const st=cv.captureStream(30);for(const t of dest.stream.getAudioTracks())st.addTrack(t);
+    const r=new MediaRecorder(st,{mimeType:type,videoBitsPerSecond:S.q==='1080'?12e6:7e6,audioBitsPerSecond:256e3});
+    chunks=[];cancel=false;r.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+    r.onerror=()=>{cancel=true;say('Запис зупинився через помилку браузера. Спробуй 720p.',1);finish()};
+    r.onstop=()=>{st.getVideoTracks().forEach(t=>t.stop());if(cancel||!chunks.length)return;const m=(r.mimeType||type).split(';')[0];show(new Blob(chunks,{type:m}),m.includes('mp4')?'mp4':'webm',r.w,r.h)};r.w=cv.width;r.h=cv.height;
+    try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
+    r.start(1000);rec=r;lockUI(true);await start()
+  }catch(e){cancel=true;finish();say('Не вдалося почати запис: {0}',1,e.message||e)}finally{busy=false}}
+function finish(){const r=rec;rec=null;stop();if(r&&r.state!=='inactive')r.stop();lock?.release?.().catch(()=>{});lock=null;size();lockUI(false)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&rec&&rec!=='file'){cancel=true;finish();say('Запис перервано, бо сторінку згорнули. Запусти ще раз.',1)}});
+
+/* ---- events ---- */
+$('play').onclick=()=>src?stop():start().catch(e=>say('Звук не запустився: {0}',1,e.message||e));
+$('rec').onclick=make;
+/* cover, title and artists come from the tags inside the audio file */
+const touched={title:0,artist:0,cover:0};let turn=0,lib;
+for(const i of['title','artist'])$(i).addEventListener('input',()=>touched[i]=1);
+const setCover=b=>new Promise((ok,no)=>{const i=new Image,u=URL.createObjectURL(b);i.onload=()=>{const m=Math.min(i.naturalWidth,i.naturalHeight),c=mk(1200,1200);c.getContext('2d').drawImage(i,(i.naturalWidth-m)/2,(i.naturalHeight-m)/2,m,m,0,0,1200,1200);art=c;blur();kit.key='';dirty=true;URL.revokeObjectURL(u);put($('cName'),'Замінити обкладинку');ok()};i.onerror=()=>{URL.revokeObjectURL(u);no(Error('image'))};i.src=u});
+const tagLib=()=>lib??=new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/jsmediatags@3.9.5/dist/jsmediatags.min.js';e.onload=()=>ok(self.jsmediatags);e.onerror=()=>{lib=null;no(Error('lib'))};document.head.append(e)});
+const readTags=async f=>{const l=await tagLib();return new Promise((ok,no)=>l.read(f,{onSuccess:t=>ok(t.tags||{}),onError:no}))};
+const clean=v=>String(v||'').replace(/\0+$/,'').replace(/\s*[;\0]\s*/g,', ').trim().slice(0,80);
+async function fill(f,me){
+  let t={};try{t=await Promise.race([readTags(f),new Promise((_,no)=>setTimeout(no,8000,Error('slow')))])}catch(e){}
+  if(me!==turn)return[];
+  const name=f.name.replace(/\.[^.]+$/,'').replace(/\s*[([][^()[\]]*(spoti|320|kbps|www\.)[^()[\]]*[)\]]\s*$/i,''),cut=name.indexOf(' - ');
+  const v={title:clean(t.title)||(cut>0?name.slice(cut+3):name).trim(),artist:clean(t.artist)||(cut>0?name.slice(0,cut).trim():'')},got=[];
+  for(const[k,l]of[['title','назву'],['artist','артистів']])if(v[k]&&!touched[k]){$(k).value=v[k];got.push(l)}
+  if(t.picture?.data&&!touched.cover)try{await setCover(new Blob([new Uint8Array(t.picture.data)],{type:t.picture.format?.includes('/')?t.picture.format:'image/jpeg'}));got.push('обкладинку')}catch(e){}
+  for(const k in touched)touched[k]=0;makeCard();keep();return got}
+$('track').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const me=++turn;stop();say('Читаю трек…');
+  try{audio();const b=await ac.decodeAudioData(await f.arrayBuffer());if(me!==turn)return;await load(b);if(me!==turn)return;$('tName').textContent=f.name.length>26?f.name.slice(0,24)+'…':f.name;
+    const own=touched.cover,got=await fill(f,me);if(me!==turn)return;say(()=>[T('Трек готовий.'),got.length&&T('Взято з файлу: {0}.',got.map(k=>T(k)).join(', ')),!own&&!got.includes('обкладинку')&&T('Перевір обкладинку.'),T('Удари знайдено, шматок стоїть на дропі.')].filter(Boolean).join(' '))}
+  catch(x){if(me===turn)say('Не вдалося прочитати цей файл. Спробуй MP3 або WAV.',1)}};
+$('cover').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)setCover(f).then(()=>{touched.cover=1;say('Обкладинка на місці.')},()=>say('Не вдалося відкрити картинку. Спробуй JPG або PNG.',1))};
+$('start').oninput=range;$('sens').oninput=()=>{range();keep()};
+$('fxOff').onclick=()=>{if(rec)return;for(const k in S.fx)S.fx[k]=0;for(const b of $('fx').children)b.setAttribute('aria-pressed',false);dirty=true;keep()};
+/* label logo: kept on this device so it is there next time */
+const useLogo=u=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>{logo=i;put($('lName'),'Замінити лого');$('noLogo').hidden=false;makeCard();ok()};i.onerror=no;i.src=u});
+$('logo').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const i=new Image,u=URL.createObjectURL(f);i.onload=()=>{const k=Math.min(1,900/Math.max(i.naturalWidth,i.naturalHeight)),c=mk(Math.round(i.naturalWidth*k)||900,Math.round(i.naturalHeight*k)||900);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);const d=c.toDataURL('image/png');useLogo(d).then(()=>say('Лого додано. Натисни «Грати», щоб побачити інтро.'));try{localStorage.setItem('de-viz-logo',d)}catch(x){}};i.onerror=()=>say('Не вдалося відкрити лого. Спробуй PNG або JPG.',1);i.src=u};
+$('noLogo').onclick=()=>{if(rec)return;logo=null;put($('lName'),'Додати лого');$('noLogo').hidden=true;try{localStorage.removeItem('de-viz-logo')}catch(x){}makeCard()};
+for(const i of['label','artist'])$(i).addEventListener('input',makeCard);
+for(const i of FIELDS)$(i).addEventListener('input',()=>dirty=true);$('start').onchange=()=>{if(src&&!rec)start()};
+$('wave').onclick=e=>{if(!buf||rec||S.len==='all')return;const r=e.target.getBoundingClientRect();$('start').value=(e.clientX-r.left)/r.width*buf.duration-clip().d/2;range();if(src)start()};
+$('save').onclick=async()=>{if(!blob)return;const n=[$('artist').value,$('title').value].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]/g,'')||'visualizer';
+  try{await saveFile(n+'.'+ext,blob);say('Відео передано на збереження.')}catch(e){say(e.code==='declined'?'Збереження скасовано. Відео ще тут.':e.code==='host_unavailable'?'Цей застосунок не вміє зберігати файли. Відкрий сторінку в браузері.':'Не вдалося зберегти. Спробуй ще раз.',e.code!=='declined')}};
+for(const i of FIELDS)$(i).addEventListener('input',keep);
+const waveRO=new ResizeObserver(wave);waveRO.observe($('wave'));
+
+const boot=d=>{let s=d;if(!s?.S)try{s=JSON.parse(localStorage.getItem('de-viz'))}catch(e){}restore(s);buttons();translate();size()};
+addEventListener('de-lang',()=>{makeCard();dirty=true});
+moon();blur();boot();tick();if(!self.RENDER)demo().then(async b=>{if(!buf&&!turn)await load(b)}).catch(()=>{});
+try{const d=localStorage.getItem('de-viz-logo');if(d)useLogo(d)}catch(e){}
+window.claude?.hot?.ready?.(d=>{if(d?.S)boot(d)});
+const FONTS=['700 40px Oswald','500 40px Oswald','800 40px Manrope','700 40px Manrope','800 40px Unbounded'];
+const fontsReady=Promise.all(FONTS.map(f=>document.fonts.load(f,'AЯ'))).then(()=>{kit.txt='';makeCard()}).catch(()=>{});
+/* hooks for the frame-by-frame renderer */
+self.viz={S,paint,setCover,useLogo,fontsReady,size,makeCard,async use(b,start){await load(b);if(start!=null)$('start').value=start;range();return{start:clip().s,reveal,land:land0,bpm:A.bpm,hits:hits.length,drop:A.drop}}};
+}
+</script>
 </body>
 </html>

@@ -789,7 +789,7 @@
       const ext = S.mime.includes('mp4') ? 'mp4' : 'webm';
       const url = URL.createObjectURL(blob);
       $('resVideo').src = url;
-      $('resDl').href = url; $('resDl').download = 'dracula-edit.' + ext;
+      $('resDl').href = url; $('resDl')._blob = blob; $('resDl').download = 'dracula-edit.' + ext;
       $('resInfo').textContent = (blob.size / 1048576).toFixed(1) + ' МБ · ' + ext.toUpperCase();
       $('modal').classList.remove('hidden');
     };

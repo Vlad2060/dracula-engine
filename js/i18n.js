@@ -5,6 +5,7 @@
   const LANGS = { uk: 'Українська', en: 'English', pl: 'Polski', ru: 'Русский', ro: 'Moldovenească' };
   // [uk, en, pl, ru, ro]
   const T = [
+    ['Не вдалося зберегти відео. Відкрий програму в браузері.', 'Could not save the video. Open the app in a browser.', 'Nie udało się zapisać wideo. Otwórz program w przeglądarce.', 'Не удалось сохранить видео. Открой программу в браузере.', 'Videoul nu s-a putut salva. Deschide programul în browser.'],
     ['Монтаж', 'Editor', 'Montaż', 'Монтаж', 'Montaj'],
     ['Візуалізатор', 'Visualizer', 'Wizualizator', 'Визуализатор', 'Vizualizator'],
     ['ШІ-картинки', 'AI images', 'Obrazy AI', 'ИИ-картинки', 'Imagini AI'],

@@ -20,13 +20,39 @@
     document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'view-' + id));
     if (id === 'viz') {
       const f = $('vizFrame');
-      if (!f.getAttribute('src')) f.setAttribute('src', 'viz/index.html');   // load the visualizer only when first opened
+      if (!f.getAttribute('src')) f.setAttribute('src', 'viz/index.html#in-' + (window.I18N ? window.I18N.lang : 'uk'));   // load the visualizer only when first opened
     }
     if (id === 'ai' && window.AI) window.AI.refresh();
     if (id !== 'edit' && window.DE) window.DE.pause();
     window.dispatchEvent(new Event('resize'));
   }
   document.querySelectorAll('.nav').forEach(b => b.addEventListener('click', () => openTab(b.dataset.tab)));
+
+  // The AI tab needs the desktop program, so the web and phone version leaves it out
+  if (!window.dracula) document.querySelector('.nav[data-tab="ai"]').classList.add('hidden');
+
+  // ---------- Visualizer: language and saving ----------
+  const viz = $('vizFrame');
+  const vizLang = () => { if (viz.getAttribute('src')) viz.contentWindow.postMessage({ deLang: window.I18N.lang }, '*'); };
+  window.addEventListener('langchange', vizLang);
+  viz.addEventListener('load', vizLang);
+  window.addEventListener('message', async e => {
+    const r = e.source === viz.contentWindow && e.data && e.data.deSave;
+    if (!r) return;
+    const answer = { id: r.id, ok: true };
+    try { await window.saveFile(r.filename, r.blob); }
+    catch (x) { Object.assign(answer, { ok: false, code: x.code, message: x.message }); }
+    viz.contentWindow.postMessage({ deSaved: answer }, '*');
+  });
+
+  // ---------- Saving an edited video ----------
+  $('resDl').addEventListener('click', async e => {
+    const a = $('resDl');
+    if (!a._blob) return;
+    e.preventDefault();
+    try { await window.saveFile(a.download, a._blob); }
+    catch (x) { if (x.code !== 'declined') $('resInfo').textContent = 'Не вдалося зберегти відео. Відкрий програму в браузері.'; }
+  });
 
   // ---------- Splash ----------
   let splashTimer = null;

@@ -85,6 +85,20 @@
             </div>
           </div>
           <div class="row">
+            <span class="lbl">Якість відео</span>
+            <div class="seg-btns" id="qBtns">
+              <button data-q="1080" class="on">1080p</button>
+              <button data-q="720">720p, швидше</button>
+            </div>
+          </div>
+          <div class="row">
+            <span class="lbl">Частота кадрів</span>
+            <div class="seg-btns" id="fpsBtns">
+              <button data-fps="60" class="on">60 кадрів/с</button>
+              <button data-fps="30">30 кадрів/с, швидше</button>
+            </div>
+          </div>
+          <div class="row">
             <span class="lbl">Ефекти на ударі</span>
             <div class="fx-btns" id="fxBtns">
               <button data-fx="zoom" class="on">Зум</button>
@@ -283,7 +297,7 @@
   </div>
 </div>
 
-<div id="progress" class="progress hidden"><div class="progress-box"><div id="progressTxt">Експорт…</div><div class="pbar"><i id="progressBar"></i></div><div class="muted">Не згортай вікно, поки йде запис</div></div></div>
+<div id="progress" class="progress hidden"><div class="progress-box"><div id="progressTxt">Експорт…</div><div class="pbar"><i id="progressBar"></i></div><div class="muted" id="progressNote">Не згортай вікно, поки йде запис</div><button class="btn" id="btnExportCancel">Скасувати</button></div></div>
 
 <script src="viz/save.js"></script>
 <script src="js/editor.js"></script>

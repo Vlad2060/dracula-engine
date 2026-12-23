@@ -15,12 +15,12 @@
     onsets: [], grid: [], beats: [], cuts: [], assign: [],
     media: [], nid: 1,
     playing: false, t0: 0, offset: 0, src: null,
-    exporting: false, recorder: null, chunks: [], mime: '',
+    exporting: false, cancel: false, recorder: null, chunks: [], mime: '',
     curVideo: null, lastSeg: -1, forceSync: true, drag: null, offs: [],
     full: null, fullPeaks: null, clipStart: 0, clipLen: 20, pin: new Set(), sel: null
   };
   const opt = {
-    every: 2, sens: 5, mode: 'onset', aspect: '9:16', caption: '', slice: 'seq',
+    every: 2, sens: 5, mode: 'onset', aspect: '9:16', caption: '', slice: 'seq', q: 1080, fps: 60,
     fx: { zoom: true, flash: true, shake: false, red: false, glitch: false, flip: false }
   };
 
@@ -251,8 +251,8 @@
   }
 
   const segCount = () => Math.max(0, S.cuts.length - 1);
-  function segAt(t) {
-    const c = S.cuts; if (c.length < 2) return -1;
+  function segAt(t, c = S.cuts) {
+    if (c.length < 2) return -1;
     let lo = 0, hi = c.length - 2;
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (c[mid] <= t) lo = mid; else hi = mid - 1; }
     return lo;
@@ -286,7 +286,7 @@
     try {
       if (file.type.startsWith('image/')) {
         const img = new Image(); img.src = url; await img.decode();
-        S.media.push({ id, kind: 'image', name: file.name, url, el: img, thumb: url, dur: 0 });
+        S.media.push({ id, kind: 'image', name: file.name, file, url, el: img, thumb: url, dur: 0 });
       } else if (file.type.startsWith('video/')) {
         const v = document.createElement('video');
         v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
@@ -297,7 +297,7 @@
         const c = document.createElement('canvas'); c.width = 160; c.height = 90;
         const r = coverRect(v.videoWidth, v.videoHeight, 160, 90);
         c.getContext('2d').drawImage(v, r[0], r[1], r[2], r[3], 0, 0, 160, 90);
-        S.media.push({ id, kind: 'video', name: file.name, url, el: v, thumb: c.toDataURL('image/jpeg', 0.7), dur: isFinite(v.duration) ? v.duration : 0 });
+        S.media.push({ id, kind: 'video', name: file.name, file, url, el: v, thumb: c.toDataURL('image/jpeg', 0.7), dur: isFinite(v.duration) ? v.duration : 0 });
       } else throw new Error('type');
     } catch (e) {
       console.error(e);
@@ -567,7 +567,8 @@
   }
 
   function onEnd() {
-    S.playing = false; S.offset = 0; S.src = null;
+    S.playing = false; S.src = null;
+    S.offset = S.exporting ? Math.max(0, dur() - 0.01) : 0;       // the recording keeps the last picture, not the first one
     if (S.curVideo) S.curVideo.pause();
     setPlayIcon();
     if (S.exporting) setTimeout(() => { if (S.recorder && S.recorder.state !== 'inactive') S.recorder.stop(); }, 500);
@@ -651,24 +652,21 @@
   const hg = hold.getContext('2d');
   let holdOK = false;
 
-  function drawMedia(m, W, H, si) {
+  // A picture is anything with a size that can be drawn: a photo, a playing video or one decoded frame
+  const elPic = (el, w, h) => w && h ? { w, h, draw: (c, ...a) => c.drawImage(el, ...a) } : null;
+  const imgPic = el => elPic(el, el.naturalWidth, el.naturalHeight);
+  function livePic(m, si) {
     const el = vidEl(m, si);
-    const sw = m.kind === 'video' ? el.videoWidth : el.naturalWidth;
-    const sh = m.kind === 'video' ? el.videoHeight : el.naturalHeight;
-    if (!sw || !sh) return false;
-    if (m.kind === 'video' && (el.readyState < 2 || el.seeking)) return false;
-    const r = coverRect(sw, sh, W, H);
-    g.drawImage(el, r[0], r[1], r[2], r[3], -W / 2, -H / 2, W, H);
-    return true;
+    if (m.kind !== 'video') return imgPic(el);
+    return el.readyState < 2 || el.seeking ? null : elPic(el, el.videoWidth, el.videoHeight);
   }
 
   function render(t) {
     const W = cv.width, H = cv.height;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-    g.fillStyle = '#050407'; g.fillRect(0, 0, W, H);
-
     if (!S.audio) {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      g.fillStyle = '#050407'; g.fillRect(0, 0, W, H);
       g.fillStyle = '#a49dae'; g.textAlign = 'center';
       g.font = `600 ${Math.round(W * 0.045)}px Segoe UI, sans-serif`;
       g.fillText(TR('Додай пісню та відео'), W / 2, H / 2 - 10);
@@ -676,13 +674,25 @@
       g.fillText(TR('або натисни «Спробувати демо»'), W / 2, H / 2 + W * 0.05);
       return;
     }
+    const si = segAt(t), m = si >= 0 ? mediaById(S.assign[si]) : null;
+    drawFrame(cv, g, t, { cuts: S.cuts, beats: S.beats, fx: opt.fx, caption: opt.caption }, si, !!m, m && livePic(m, si), true);
+    syncVideo(t, si);
+    S.lastSeg = si;
+    S.forceSync = false;
+  }
 
-    const si = segAt(t);
-    const m = si >= 0 ? mediaById(S.assign[si]) : null;
-    const bi = lastBefore(S.beats, t);
-    const sinceBeat = bi >= 0 ? t - S.beats[bi] : 9;
-    const sinceCut = si >= 0 ? t - S.cuts[si] : 9;
-    const fx = opt.fx;
+  // One picture of the montage at time t. The preview and the export both use it, so they look the same.
+  // useHold: when the clip has no picture yet, show the last good one (only the live preview needs this).
+  function drawFrame(cv, g, t, E, si, hasClip, pic, useHold) {
+    const W = cv.width, H = cv.height;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.fillStyle = '#050407'; g.fillRect(0, 0, W, H);
+
+    const bi = lastBefore(E.beats, t);
+    const sinceBeat = bi >= 0 ? t - E.beats[bi] : 9;
+    const sinceCut = si >= 0 ? t - E.cuts[si] : 9;
+    const fx = E.fx, u = Math.min(W, H) / 720;                    // u: sizes in pixels grow with the video
 
     g.save();
     g.translate(W / 2, H / 2);
@@ -693,9 +703,10 @@
       g.translate((hash(s) - 0.5) * 2 * k, (hash(s + 9) - 0.5) * 2 * k);
     }
     g.scale(z * (fx.flip && si % 2 === 1 ? -1 : 1), z);
-    let drawn = false;
-    if (m) drawn = drawMedia(m, W, H, si);
-    else {
+    if (pic) {
+      const r = coverRect(pic.w, pic.h, W, H);
+      pic.draw(g, r[0], r[1], r[2], r[3], -W / 2, -H / 2, W, H);
+    } else if (!hasClip) {
       g.fillStyle = `hsl(${(si * 47) % 360},55%,22%)`; g.fillRect(-W / 2, -H / 2, W, H);
       g.fillStyle = 'rgba(255,255,255,.85)'; g.textAlign = 'center';
       g.font = `700 ${Math.round(W * 0.3)}px Segoe UI, sans-serif`; g.fillText(String(si + 1), 0, W * 0.1);
@@ -703,8 +714,8 @@
     g.restore();
     g.setTransform(1, 0, 0, 1, 0, 0);
 
-    if (m) {
-      if (drawn) { if (hold.width !== W || hold.height !== H) { hold.width = W; hold.height = H; } hg.drawImage(cv, 0, 0); holdOK = true; }
+    if (hasClip && useHold) {
+      if (pic) { if (hold.width !== W || hold.height !== H) { hold.width = W; hold.height = H; } hg.drawImage(cv, 0, 0); holdOK = true; }
       else if (holdOK && hold.width === W && hold.height === H) g.drawImage(hold, 0, 0);
     }
 
@@ -713,7 +724,7 @@
       if (k > 0.08) {
         const seed = (bi + 3) * 13;
         for (let i = 0; i < 4; i++) {
-          const y = hash(seed + i) * H, h2 = 8 + hash(seed + i + 50) * H * 0.07, dx = (hash(seed + i + 90) - 0.5) * W * 0.14 * k;
+          const y = hash(seed + i) * H, h2 = 8 * u + hash(seed + i + 50) * H * 0.07, dx = (hash(seed + i + 90) - 0.5) * W * 0.14 * k;
           g.drawImage(cv, 0, y, W, h2, dx, y, W, h2);
         }
       }
@@ -733,35 +744,31 @@
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.45)');
     g.fillStyle = vg; g.fillRect(0, 0, W, H);
 
-    if (opt.caption.trim()) {
-      const txt = opt.caption.trim().toUpperCase();
+    if (E.caption.trim()) {
+      const txt = E.caption.trim().toUpperCase();
       const pulse = 1 + 0.07 * Math.exp(-sinceBeat * 9);
       let size = Math.round(W * 0.07 * pulse);
       g.font = `800 ${size}px Segoe UI, Arial, sans-serif`;
       while (g.measureText(txt).width > W * 0.88 && size > 14) { size -= 2; g.font = `800 ${size}px Segoe UI, Arial, sans-serif`; }
       g.textAlign = 'center'; g.fillStyle = '#fff';
-      g.shadowColor = 'rgba(200,30,58,0.9)'; g.shadowBlur = 24;
+      g.shadowColor = 'rgba(200,30,58,0.9)'; g.shadowBlur = 24 * u;
       g.fillText(txt, W / 2, H * 0.9);
       g.shadowBlur = 0;
     }
-
-    syncVideo(t, si);
-    S.lastSeg = si;
-    S.forceSync = false;
   }
 
   // =====================================================================
   //  MAIN LOOP
   // =====================================================================
   function loop() {
+    if (S.exporting === 'file') return requestAnimationFrame(loop);      // the export shows its own frames
     const t = now();
     $('head').style.left = S.audio ? (t / dur() * 100) + '%' : '0%';
     followHead(t);
     $('timeLbl').textContent = fmt(t) + ' / ' + fmt(dur());
     render(t);
     if (S.exporting) {
-      $('progressBar').style.width = (t / Math.max(0.1, dur()) * 100) + '%';
-      $('progressTxt').textContent = 'Експорт… ' + Math.round(t / Math.max(0.1, dur()) * 100) + '%';
+      showProgress(t / Math.max(0.1, dur()));
     }
     requestAnimationFrame(loop);
   }
@@ -769,13 +776,215 @@
   // =====================================================================
   //  EXPORT
   // =====================================================================
+  const script = src => new Promise((ok, no) => {
+    const e = document.createElement('script');
+    e.src = src; e.onload = ok; e.onerror = () => { e.remove(); no(new Error('lib')); };
+    document.head.append(e);
+  });
+  let kitLib = null;                                        // the MP4 library of the visualizer, loaded only for an export
+  const videoLib = () => kitLib || (kitLib = script('viz/lib/mediabunny.min.js').then(() => window.Mediabunny).catch(e => { kitLib = null; throw e; }));
+  // a pause that lets the page breathe and, unlike a timer, isn't slowed down in the background
+  const breathe = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+
+  function exportSize() {
+    const q = opt.q, long = Math.round(q * 16 / 9);
+    return opt.aspect === '16:9' ? [long, q] : opt.aspect === '1:1' ? [q, q] : [q, long];
+  }
+
+  function showProgress(k, left) {
+    $('progressBar').style.width = (k * 100) + '%';
+    if (S.cancel) return;
+    let txt = 'Експорт… ' + Math.round(k * 100) + '%';
+    if (left != null) txt += ' · ще приблизно ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+    $('progressTxt').textContent = txt;
+  }
+
+  // mode: 'file' (frame by frame), 'live' (recording) or false (finished)
+  let wake = null;
+  function exportMode(mode) {
+    S.exporting = mode;
+    document.querySelectorAll('.side, main').forEach(e => { e.inert = !!mode; });
+    $('progress').classList.toggle('hidden', !mode);
+    if (!mode) {
+      if (wake) wake.release().catch(() => { });
+      wake = null; S.forceSync = true;
+      return;
+    }
+    $('progressBar').style.width = '0%';
+    $('progressTxt').textContent = 'Готую відео…';
+    $('progressNote').textContent = mode === 'live'
+      ? 'Цей браузер не вміє робити відео покадрово, тому йде запис наживо зі звичайною якістю. Не згортай вікно.'
+      : 'Не закривай сторінку, поки робиться відео';
+    $('btnExportCancel').focus();
+    if (navigator.wakeLock && !wake) navigator.wakeLock.request('screen').then(w => { if (S.exporting) wake = w; else w.release(); }).catch(() => { });
+  }
+
+  function cancelExport() {
+    if (!S.exporting || S.cancel) return;
+    S.cancel = true;
+    $('progressTxt').textContent = 'Зупиняю…';
+    if (S.exporting === 'live') { pause(); if (S.recorder.state !== 'inactive') S.recorder.stop(); }
+  }
+
+  function showResult(blob, ext, W, H, fps) {
+    if (blob.size < 1000) return toast('Запис вийшов порожнім, спробуй ще раз');
+    const v = $('resVideo');
+    if (v.src) URL.revokeObjectURL(v.src);
+    const url = URL.createObjectURL(blob);
+    v.src = url;
+    $('resDl').href = url; $('resDl')._blob = blob; $('resDl').download = 'dracula-edit.' + ext;
+    $('resInfo').textContent = `${ext.toUpperCase()} · ${W}×${H} · ${fps} кадрів/с · ${(blob.size / 1048576).toFixed(1)} МБ`;
+    $('modal').classList.remove('hidden');
+  }
+
   async function exportVideo() {
+    if (S.exporting) return;
     if (!S.audio) return toast('Спочатку додай пісню');
     if (!S.media.length) return toast('Додай хоча б одне відео або фото');
+    if (clipTimer) { clearTimeout(clipTimer); clipTimer = null; applyExcerpt(); }       // the excerpt was moved a moment ago
+    pause();
+    ac(); AC.resume().catch(() => { });                     // must start from the click, the live recording may need it
+    S.cancel = false; exportMode('file');
+    let done = true;
+    try { done = await buildFile(); }
+    catch (e) {
+      console.error(e);
+      if (!S.cancel) toast(/memory|allocation/i.test(e && e.message) ? 'Не вистачило пам\'яті. Вибери 720p або коротший шматок.'
+        : `Не вдалося зробити відео: ${(e && e.message) || e}. Спробуй 720p або 30 кадрів/с.`);
+    }
+    exportMode(false);
+    if (S.cancel) return toast('Експорт скасовано');
+    if (!done) await recordLive();
+  }
+
+  // the working audio as 48 kHz stereo
+  function exportSound(buf) {
+    const o = new OfflineAudioContext(2, Math.ceil(buf.duration * 48000), 48000), n = o.createBufferSource();
+    n.buffer = buf; n.connect(o.destination); n.start(0);
+    return o.startRendering();
+  }
+
+  // Gives the exact picture of a video clip for each asked time. It decodes the file itself;
+  // a file that can't be decoded this way is read by moving a hidden player to every time.
+  function clipReader(M, m) {
+    let input = null, sink = null, first = 0, it = null, sample = null, vid = null, times = [], k = 0;
+    const drop = () => { if (sample) sample.close(); sample = null; };
+    const stop = async () => { const i = it; it = null; drop(); if (i) await i.return().catch(() => { }); };
+    return {
+      async open() {
+        try {
+          input = new M.Input({ source: new M.BlobSource(m.file), formats: M.ALL_FORMATS });
+          const track = await input.getPrimaryVideoTrack();
+          if (track && await track.canDecode()) { first = await track.getFirstTimestamp(); sink = new M.VideoSampleSink(track); }
+        } catch (e) { sink = null; }
+      },
+      async begin(list) {
+        await stop();
+        times = list; k = 0;
+        // 1 ms forward: a time that falls exactly on a frame must not round down to the frame before it
+        if (sink) it = sink.samplesAtTimestamps(list.map(t => Math.max(first, t + 0.001)));
+      },
+      async next() {
+        const t = times[k++];
+        if (it) {
+          try {
+            const r = await it.next();
+            if (r.value) { drop(); sample = r.value; return { w: sample.displayWidth, h: sample.displayHeight, draw: (c, ...a) => sample.draw(c, ...a) }; }
+          } catch (e) { console.warn('decoder', m.name, e); await stop(); sink = null; }
+        }
+        if (!vid) {
+          vid = document.createElement('video');
+          vid.muted = true; vid.playsInline = true; vid.preload = 'auto'; vid.src = m.url;
+          await once(vid, 'loadeddata', 30000);
+        }
+        const ready = once(vid, 'seeked', 8000);
+        // 'seeked' can come a moment before the new picture is on the player; the same picture again gives no signal, hence the limit
+        const shown = vid.requestVideoFrameCallback ? new Promise(r => { vid.requestVideoFrameCallback(r); }) : null;
+        vid.currentTime = t + 0.001;
+        await ready;
+        if (shown) await Promise.race([shown, new Promise(r => setTimeout(r, 150))]);
+        if (vid.seeking || vid.readyState < 2) throw new Error(m.name);
+        return elPic(vid, vid.videoWidth, vid.videoHeight);
+      },
+      async close() {
+        await stop();
+        if (input) input.dispose();
+        if (vid) { vid.removeAttribute('src'); vid.load(); }
+      }
+    };
+  }
+
+  // Makes the MP4 frame by frame: a slow device takes longer, but no frame is lost.
+  // Returns false when this browser can't do it, and then the live recording takes over.
+  async function buildFile() {
+    if (!window.VideoEncoder) return false;
+    const M = await videoLib().catch(() => null); if (!M) return false;
+    const [W, H] = exportSize(), fps = opt.fps;
+    // a copy of the montage: files that finish loading now must not change it halfway
+    const E = { cuts: [...S.cuts], beats: [...S.beats], offs: [...S.offs], clips: S.assign.map(mediaById), fx: { ...opt.fx }, caption: opt.caption, audio: S.audio };
+    const bitrate = (opt.q === 1080 ? 10e6 : 5.5e6) * (fps === 60 ? 1.35 : 1);
+    const codec = await M.getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9'], { width: W, height: H, bitrate, frameRate: fps });
+    if (!codec) return false;
+    if (!await M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 48000, bitrate: 192e3 })) {
+      try { await script('viz/lib/mediabunny-aac-encoder.min.js'); window.MediabunnyAacEncoder.registerAacEncoder(); } catch (e) { return false; }
+    }
+    if (S.cancel) return true;
+
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d', { alpha: false }); x.imageSmoothingQuality = 'high';
+    const pcm = await exportSound(E.audio);
+    const out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() });
+    const video = new M.CanvasSource(c, { codec, bitrate, keyFrameInterval: 1, latencyMode: 'quality' });
+    const sound = new M.AudioBufferSource({ codec: 'aac', bitrate: 192e3 });
+    out.addVideoTrack(video, { frameRate: fps }); out.addAudioTrack(sound);
+    const readers = new Map();
+    let ok = false;
+    try {
+      // if the sound encoder is refused here, the live recording still works
+      try { await out.start(); await sound.add(pcm); sound.close(); } catch (e) { console.warn(e); return false; }
+
+      const n = Math.max(1, Math.round(E.audio.duration * fps)), segOf = i => segAt(i / fps + 1e-6, E.cuts);
+      const began = performance.now();
+      let seen = 0, cur = -1, reader = null, still = null;
+      for (let i = 0; i < n && !S.cancel; i++) {
+        const si = segOf(i), m = E.clips[si];
+        if (si !== cur) {
+          cur = si; reader = still = null;
+          if (m && m.kind === 'video') {
+            reader = readers.get(m.id);
+            if (!reader) { readers.set(m.id, reader = clipReader(M, m)); await reader.open(); }
+            const d = m.el.duration || Infinity, times = [];
+            for (let j = i; j < n && segOf(j) === si; j++) times.push(((E.offs[si] || 0) + Math.max(0, j / fps - E.cuts[si])) % d);
+            await reader.begin(times);
+          } else if (m) still = imgPic(m.el);
+        }
+        drawFrame(c, x, i / fps + 1e-6, E, si, !!m, reader ? await reader.next() : still, false);
+        await video.add(i / fps, 1 / fps);
+        const at = performance.now();
+        if (at - seen > 250) {
+          seen = at;
+          g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0, cv.width, cv.height);
+          const k = (i + 1) / n;
+          showProgress(k, at - began > 2000 ? Math.ceil((at - began) / 1000 * (1 - k) / k) : null);
+        }
+        await breathe();
+      }
+      if (S.cancel) return true;
+      showProgress(1); $('progressTxt').textContent = 'Складаю файл…';
+      video.close(); await out.finalize(); ok = true;
+      if (!S.cancel) showResult(new Blob([out.target.buffer], { type: 'video/mp4' }), 'mp4', W, H, fps);
+      return true;
+    } finally {
+      for (const r of readers.values()) await r.close().catch(() => { });
+      if (!ok) await out.cancel().catch(() => { });
+    }
+  }
+
+  // Fallback for browsers without frame-by-frame encoding: records the preview while it plays
+  async function recordLive() {
     if (typeof MediaRecorder === 'undefined' || !cv.captureStream) return toast('Запис відео тут недоступний');
-    pause(); seek(0);
+    seek(0);
     const stream = cv.captureStream(30);
-    ac();
     dest.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
     const types = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
     const mime = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
@@ -783,21 +992,19 @@
     try { rec = new MediaRecorder(stream, Object.assign({ videoBitsPerSecond: 8000000, audioBitsPerSecond: 192000 }, mime ? { mimeType: mime } : {})); }
     catch (e) { return toast('Не вдалося почати запис: ' + e.message); }
     S.recorder = rec; S.chunks = []; S.mime = mime || rec.mimeType || 'video/webm';
+    let hidden = false;
+    const onHide = () => { if (document.hidden && !S.cancel) { hidden = true; cancelExport(); } };
+    document.addEventListener('visibilitychange', onHide);
     rec.ondataavailable = e => { if (e.data && e.data.size) S.chunks.push(e.data); };
     rec.onstop = () => {
-      S.exporting = false;
-      $('progress').classList.add('hidden');
-      const blob = new Blob(S.chunks, { type: S.mime.split(';')[0] });
-      if (blob.size < 1000) return toast('Запис вийшов порожнім, спробуй ще раз');
-      const ext = S.mime.includes('mp4') ? 'mp4' : 'webm';
-      const url = URL.createObjectURL(blob);
-      $('resVideo').src = url;
-      $('resDl').href = url; $('resDl')._blob = blob; $('resDl').download = 'dracula-edit.' + ext;
-      $('resInfo').textContent = (blob.size / 1048576).toFixed(1) + ' МБ · ' + ext.toUpperCase();
-      $('modal').classList.remove('hidden');
+      document.removeEventListener('visibilitychange', onHide);
+      stream.getVideoTracks().forEach(tr => tr.stop());
+      exportMode(false); pause(); seek(0);
+      const blob = new Blob(S.chunks, { type: S.mime.split(';')[0] }); S.chunks = [];
+      if (S.cancel) return toast(hidden ? 'Запис перервано, бо вікно згорнули. Запусти ще раз.' : 'Експорт скасовано');
+      showResult(blob, S.mime.includes('mp4') ? 'mp4' : 'webm', cv.width, cv.height, 30);
     };
-    S.exporting = true;
-    $('progress').classList.remove('hidden');
+    exportMode('live');
     rec.start(500);
     await play(0);
   }
@@ -992,7 +1199,7 @@
     if (k > 0) removeCut(k); else toast('Немає ліній для видалення');
   });
   document.addEventListener('keydown', ev => {
-    if (!$('view-edit').classList.contains('on') || !$('fragModal').classList.contains('hidden')) return;
+    if (S.exporting || !$('view-edit').classList.contains('on') || !$('fragModal').classList.contains('hidden')) return;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test((ev.target.tagName || ''))) return;
     if ((ev.key === 'Delete' || ev.key === 'Backspace') && S.cutSel != null) { ev.preventDefault(); removeCut(S.cutSel); }
   });
@@ -1039,7 +1246,7 @@
   }
 
   let clipTimer = null;
-  const queueExcerpt = () => { clearTimeout(clipTimer); clipTimer = setTimeout(() => applyExcerpt(), 350); };
+  const queueExcerpt = () => { clearTimeout(clipTimer); clipTimer = setTimeout(() => { clipTimer = null; applyExcerpt(); }, 350); };
   $('clipStart').addEventListener('input', e => { S.clipStart = parseFloat(e.target.value); clipLabel(); drawSongWave(); queueExcerpt(); });
   $('clipLen').addEventListener('change', e => {
     if (!S.full) return;
@@ -1203,6 +1410,8 @@
   bindGroup('everyBtns', 'every', v => { opt.every = parseInt(v, 10); rebuild(); });
   bindGroup('aspectBtns', 'aspect', v => { opt.aspect = v; sizeCanvas(); });
   bindGroup('sliceBtns', 'slice', v => { opt.slice = v; computeOffsets(); renderSegs(); S.forceSync = true; });
+  bindGroup('qBtns', 'q', v => { opt.q = parseInt(v, 10); });
+  bindGroup('fpsBtns', 'fps', v => { opt.fps = parseInt(v, 10); });
   $('fxBtns').addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b) return;
     const k = b.dataset.fx; opt.fx[k] = !opt.fx[k]; b.classList.toggle('on', opt.fx[k]);
@@ -1218,6 +1427,7 @@
   $('btnPlay').addEventListener('click', () => { S.playing ? pause() : play(); });
   $('btnShuffle').addEventListener('click', shuffleClips);
   $('btnExport').addEventListener('click', exportVideo);
+  $('btnExportCancel').addEventListener('click', cancelExport);
   $('resClose').addEventListener('click', () => { $('modal').classList.add('hidden'); $('resVideo').pause(); });
 
   // scrub on the waveform
@@ -1237,7 +1447,7 @@
   view.addEventListener('drop', ev => { if (ev.dataTransfer.files && ev.dataTransfer.files.length && !ev.defaultPrevented) { ev.preventDefault(); addFiles(ev.dataTransfer.files); } });
 
   document.addEventListener('keydown', ev => {
-    if (ev.code !== 'Space' || !view.classList.contains('on')) return;
+    if (S.exporting || ev.code !== 'Space' || !view.classList.contains('on')) return;
     if (/^(INPUT|TEXTAREA)$/.test((ev.target.tagName || ''))) return;
     ev.preventDefault(); S.playing ? pause() : play();
   });

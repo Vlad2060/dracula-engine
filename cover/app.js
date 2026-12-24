@@ -2,6 +2,8 @@
   'use strict';
   const $ = id => document.getElementById(id), { mk, ctx } = Cut, phone = matchMedia('(pointer:coarse)').matches;
   const S = { ratio: '16:9', q: '1080', fps: phone ? '30' : '60', len: 'all', card: '1', fire: 1, lines: 1, stars: 1, sparks: 1, fringe: 1, shake: 1, move: 1, applemusic: 1, spotify: 1, youtube: 1, soundcloud: 1 };
+  if (location.hash.startsWith('#in-')) document.documentElement.classList.add('inside');       // opened as a tab of Dracula Engine
+  addEventListener('message', e => { if (e.source === parent && e.data?.dePause && src) stop(); });
   const KEEP = 'dracula-cover', FIELDS = ['power', 'sens', 'zoom', 'cardText'];
   try { const o = JSON.parse(localStorage[KEEP] || '{}'); for (const k in S) if (typeof o[k] === typeof S[k]) S[k] = o[k]; for (const k of FIELDS) if (o[k] != null) $(k).value = o[k]; } catch (e) {}
   const keep = () => { try { localStorage[KEEP] = JSON.stringify({ ...S, ...Object.fromEntries(FIELDS.map(k => [k, $(k).value])) }); } catch (e) {} };

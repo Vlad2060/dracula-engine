@@ -22,6 +22,9 @@
       const f = $('vizFrame');
       if (!f.getAttribute('src')) f.setAttribute('src', 'viz/index.html#in-' + (window.I18N ? window.I18N.lang : 'uk'));   // load the visualizer only when first opened
     }
+    const vip = $('vipFrame');
+    if (id === 'vip') { if (!vip.getAttribute('src')) vip.setAttribute('src', 'cover/index.html#in-app'); }
+    else if (vip.getAttribute('src')) vip.contentWindow.postMessage({ dePause: true }, '*');
     if (id === 'ai' && window.AI) window.AI.refresh();
     if (id !== 'edit' && window.DE) window.DE.pause();
     window.dispatchEvent(new Event('resize'));
@@ -31,18 +34,18 @@
   // The AI tab needs the desktop program, so the web and phone version leaves it out
   if (!window.dracula) document.querySelector('.nav[data-tab="ai"]').classList.add('hidden');
 
-  // ---------- Visualizer: language and saving ----------
+  // ---------- Visualizers: language and saving ----------
   const viz = $('vizFrame');
   const vizLang = () => { if (viz.getAttribute('src')) viz.contentWindow.postMessage({ deLang: window.I18N.lang }, '*'); };
   window.addEventListener('langchange', vizLang);
   viz.addEventListener('load', vizLang);
   window.addEventListener('message', async e => {
-    const r = e.source === viz.contentWindow && e.data && e.data.deSave;
+    const from = [viz, $('vipFrame')].find(f => f.contentWindow === e.source), r = from && e.data && e.data.deSave;
     if (!r) return;
     const answer = { id: r.id, ok: true };
     try { await window.saveFile(r.filename, r.blob); }
     catch (x) { Object.assign(answer, { ok: false, code: x.code, message: x.message }); }
-    viz.contentWindow.postMessage({ deSaved: answer }, '*');
+    from.contentWindow.postMessage({ deSaved: answer }, '*');
   });
 
   // ---------- Visualizer: artists of a Spotify track (only the desktop program can read them) ----------

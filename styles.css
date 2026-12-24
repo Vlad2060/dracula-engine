@@ -43,7 +43,7 @@ main { flex: 1; min-width: 0; display: flex; }
 .view { display: none; flex: 1; min-width: 0; min-height: 0; flex-direction: column; gap: 14px; padding: 18px 22px; }
 .view.on { display: flex; }
 .view.flush { padding: 0; }
-#vizFrame { flex: 1; width: 100%; border: 0; background: #000; }
+#vizFrame, #vipFrame { flex: 1; width: 100%; border: 0; background: #000; }
 .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .bar-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 

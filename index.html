@@ -16,6 +16,7 @@
   </div>
   <button class="nav on" data-tab="edit">Монтаж</button>
   <button class="nav" data-tab="viz">Візуалізатор</button>
+  <button class="nav" data-tab="vip" data-no-i18n>Vizualizator VIP</button>
   <button class="nav" data-tab="ai">ШІ-картинки</button>
   <div class="grow"></div>
   <select id="langSel" class="txt lang-sel" data-no-i18n aria-label="Language"></select>
@@ -177,6 +178,11 @@
     </div>
     <input type="file" id="inAudio" accept="audio/*" hidden>
     <input type="file" id="inMedia" accept="video/*,image/*" multiple hidden>
+  </section>
+
+  <!-- ============ VIZUALIZATOR VIP ============ -->
+  <section id="view-vip" class="view flush">
+    <iframe id="vipFrame" title="Vizualizator VIP"></iframe>
   </section>
 
   <!-- ============ VISUALIZER ============ -->

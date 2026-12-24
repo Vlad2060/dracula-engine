@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Dracula Cover: відео з обкладинки</title>
+<meta name="claude:search" content="Turns a release cover and a song into a music video in the browser, on a phone or a computer. A person drops in a picture and a track, the figure is cut out, fire, glowing contour lines and stars move to the bass, and the finished MP4 is saved. Dark black and red gothic look. The interface is in Ukrainian. Also: cover animator, audio visualizer, phonk video maker.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Manrope:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0e0c11;--panel:#17141c;--soft:#241f2c;--line:#3a3346;--ink:#f2eef4;--mute:#b3abbe;--red:#c81e3a;--hot:#ff6b7f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+header{display:flex;align-items:center;gap:12px;padding:14px max(16px,3vw)}
+header svg{width:36px;height:36px;flex:none}
+h1{margin:0;font:700 19px/1.15 Cinzel,Georgia,serif;letter-spacing:.04em}
+main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:28px;padding:0 max(16px,3vw) 48px;max-width:1500px;margin:auto;align-items:start}
+.stage{position:sticky;top:12px;display:grid;gap:12px}
+.view{display:grid;place-items:center;border-radius:14px;background:#050407;overflow:hidden}
+#cv,#ed{display:block;max-width:100%;max-height:66vh}
+#ed{touch-action:none;cursor:crosshair}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button,.file{font:inherit;font-weight:700;color:var(--ink);min-height:46px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--soft);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+#rec,#edOk{background:var(--red);border-color:var(--red);color:#fff;flex:2 1 auto}#edBar{display:grid;gap:12px}#play{flex:1}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible,.file:focus-within{outline:2px solid var(--hot);outline-offset:2px}
+#msg{margin:0;color:var(--mute);min-height:24px}#msg.bad{color:var(--hot)}
+#bar{height:6px;border-radius:3px;background:var(--soft);overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--red)}
+#out{display:grid;gap:10px;padding:14px;border-radius:14px;background:var(--panel)}
+#out video{width:100%;max-height:50vh;background:#000;border-radius:10px}
+[hidden]{display:none!important}
+.ctl{display:grid;gap:26px}
+section{display:grid;gap:10px}
+h2{margin:0;font-size:17px;font-weight:800}
+label{display:grid;gap:4px;color:var(--mute);font-size:14px}
+.drop{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.file{position:relative;min-height:92px;color:var(--ink);text-align:center;border-style:dashed;border-color:#6b5f7d;overflow-wrap:anywhere;padding:8px 12px;line-height:1.3}
+.file.has{border-style:solid;border-color:var(--red)}
+.file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+body.over .file{border-color:var(--hot);background:#3a1a26}
+textarea{width:100%;min-height:92px;padding:10px 12px;font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;resize:vertical}
+input[type=range]{width:100%;height:32px;accent-color:var(--red);margin:0}
+input[type=color]{width:64px;height:46px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+#wave{width:100%;height:64px;display:block;border-radius:10px;background:var(--panel);cursor:pointer}
+small{color:var(--mute);font-size:14px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.stage{position:static}#cv,#ed{max-height:56vh}}
+</style>
+</head>
+<body>
+<header>
+<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#c81e3a"/><path d="M14 18h36l-4 9-7-3-3 24-6-19-6 19-3-24-7 3z" fill="#fff"/></svg>
+<h1>Dracula Cover</h1>
+</header>
+<main>
+<div class="stage">
+  <div class="view"><canvas id="cv" width="1280" height="720" role="img" aria-label="Перегляд відео"></canvas><canvas id="ed" hidden aria-label="Виділення персонажа на картинці"></canvas></div>
+  <div id="edBar" hidden>
+    <div class="row" id="tools"></div>
+    <label id="brushL">Розмір пензля<input type="range" id="brush" min="1" max="12" step="0.5" value="4"></label>
+    <div class="row"><button id="undo">Крок назад</button><button id="edNo">Закрити без змін</button><button id="edOk">Готово</button></div>
+  </div>
+  <div id="bar"><i></i></div>
+  <div class="row" id="main"><button id="play">Грати</button><button id="rec">Зробити відео</button></div>
+  <p id="msg" role="status">Завантажую…</p>
+  <div id="out" hidden>
+    <video id="vid" controls playsinline></video>
+    <button id="save">Зберегти відео</button>
+    <small id="info"></small>
+  </div>
+</div>
+<div class="ctl">
+  <section>
+    <h2>Картинка і трек</h2>
+    <div class="drop">
+      <span class="file"><span id="pName">Додати картинку</span><input type="file" id="pic" aria-label="Додати картинку" accept="image/*"></span>
+      <span class="file"><span id="tName">Додати трек</span><input type="file" id="track" aria-label="Додати трек" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg"></span>
+    </div>
+    <small>Файли можна просто кинути у вікно. Вони не покидають твій пристрій.</small>
+  </section>
+  <section>
+    <h2>Персонаж</h2>
+    <div class="row"><button id="auto">Знайти самому</button><button id="edit">Обвести вручну</button><button id="none">Без персонажа</button></div>
+    <small id="figNote">Персонаж рухається окремо від фону. Якщо програма вирізала його неточно, обведи пальцем або мишкою.</small>
+  </section>
+  <section>
+    <h2>Частина треку</h2>
+    <canvas id="wave" aria-hidden="true"></canvas>
+    <label><span id="sLbl">Початок</span><input type="range" id="start" min="0" max="1" step="0.1" value="0"></label>
+    <div class="row" id="len"></div>
+  </section>
+  <section><h2>Формат</h2><div class="row" id="ratio"></div><div class="row" id="q"></div><div class="row" id="fps"></div></section>
+  <section>
+    <h2>Рух</h2>
+    <label>Сила ударів<input type="range" id="power" min="0.2" max="1.6" step="0.1" value="1"></label>
+    <label>Чутливість до басу<input type="range" id="sens" min="1" max="5" step="1" value="3"></label>
+    <label>Розмір картинки<input type="range" id="zoom" min="0.6" max="1.8" step="0.05" value="1"></label>
+  </section>
+  <section><h2>Ефекти</h2><div class="row" id="fx"></div></section>
+  <section>
+    <h2>Кольори</h2>
+    <div class="row"><input type="color" id="c1" aria-label="Перший колір"><input type="color" id="c2" aria-label="Другий колір"><button id="cAuto">Взяти з картинки</button></div>
+  </section>
+  <section>
+    <h2>Фінальний напис</h2>
+    <div class="row" id="cardOn"></div>
+    <label>Текст<textarea id="cardText" maxlength="90">LISTEN
+ON ALL
+PLATFORMS</textarea></label>
+    <div class="row" id="icons"></div>
+  </section>
+</div>
+</main>
+<script src="react.js"></script>
+<script src="save.js"></script>
+<script src="cut.js"></script>
+<script src="fx.js"></script>
+<script src="lib/card.js"></script>
+<script src="lib/sample.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

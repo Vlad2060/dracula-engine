@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('dracula', {
   gpuInfo: () => ipcRenderer.invoke('gpu-info'),
+  spotifyArtist: id => ipcRenderer.invoke('spotify-artist', id),
   aiStatus: () => ipcRenderer.invoke('ai-status'),
   aiInstall: () => ipcRenderer.invoke('ai-install'),
   aiCancelInstall: () => ipcRenderer.invoke('ai-cancel-install'),

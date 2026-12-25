@@ -125,7 +125,7 @@
   $('btnAiTo').addEventListener('click', async () => {
     if (!state.last || !window.DE) return;
     const blob = await (await fetch(state.last.data)).blob();
-    await window.DE.addFiles([new File([blob], 'ШІ-картинка.png', { type: 'image/png' })]);
+    await window.DE.addFiles([new File([blob], window.I18N.tr('ШІ-картинка') + '.png', { type: 'image/png' })]);
     window.DE.toast('Картинку додано у Монтаж');
   });
 

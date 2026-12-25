@@ -2,6 +2,8 @@
 // The interface is written in Ukrainian; this file translates texts (also the ones created later by scripts).
 (() => {
   'use strict';
+  // To add a language: put it at the end of LANGS here and in viz/lang.js, then add its text as the next
+  // value in each row of both files. A row without that value shows English until it is translated.
   const LANGS = { uk: 'Українська', en: 'English', pl: 'Polski', ru: 'Русский', ro: 'Moldovenească' };
   // [uk, en, pl, ru, ro]
   const T = [
@@ -9,6 +11,7 @@
     ['Монтаж', 'Editor', 'Montaż', 'Монтаж', 'Montaj'],
     ['Візуалізатор', 'Visualizer', 'Wizualizator', 'Визуализатор', 'Vizualizator'],
     ['ШІ-картинки', 'AI images', 'Obrazy AI', 'ИИ-картинки', 'Imagini AI'],
+    ['ШІ-картинка', 'AI image', 'Obraz AI', 'ИИ-картинка', 'Imagine AI'],
     ['Показати заставку', 'Show intro', 'Pokaż intro', 'Показать заставку', 'Arată intro'],
     ['Світла тема', 'Light theme', 'Jasny motyw', 'Светлая тема', 'Temă luminoasă'],
     ['Темна тема', 'Dark theme', 'Ciemny motyw', 'Тёмная тема', 'Temă întunecată'],
@@ -17,12 +20,33 @@
     ['Додати пісню', 'Add song', 'Dodaj piosenkę', 'Добавить песню', 'Adaugă melodia'],
     ['Додати відео / фото', 'Add video / photo', 'Dodaj wideo / zdjęcie', 'Добавить видео / фото', 'Adaugă video / foto'],
     ['Експорт', 'Export', 'Eksport', 'Экспорт', 'Export'],
+    ['Якість відео', 'Video quality', 'Jakość wideo', 'Качество видео', 'Calitatea videoului'],
+    ['720p, швидше', '720p, faster', '720p, szybciej', '720p, быстрее', '720p, mai rapid'],
+    ['Частота кадрів', 'Frame rate', 'Liczba klatek', 'Частота кадров', 'Cadre pe secundă'],
+    ['кадрів/с', 'fps', 'kl./s', 'кадров/с', 'cadre/s'],
+    ['кадрів/с, швидше', 'fps, faster', 'kl./s, szybciej', 'кадров/с, быстрее', 'cadre/s, mai rapid'],
+    ['ще приблизно', 'time left: about', 'zostało około', 'ещё примерно', 'mai rămân cam'],
+    ['Готую відео…', 'Preparing the video…', 'Przygotowuję wideo…', 'Готовлю видео…', 'Pregătesc videoul…'],
+    ['Складаю файл…', 'Putting the file together…', 'Składam plik…', 'Собираю файл…', 'Asamblez fișierul…'],
+    ['Зупиняю…', 'Stopping…', 'Zatrzymuję…', 'Останавливаю…', 'Opresc…'],
+    ['Експорт скасовано', 'Export cancelled', 'Eksport anulowany', 'Экспорт отменён', 'Export anulat'],
+    ['Не закривай сторінку, поки робиться відео', 'Keep the page open while the video is being made', 'Nie zamykaj strony, dopóki powstaje wideo', 'Не закрывай страницу, пока делается видео', 'Nu închide pagina cât timp se creează videoul'],
+    ['Цей браузер не вміє робити відео покадрово, тому йде запис наживо зі звичайною якістю. Не згортай вікно.', 'This browser cannot make the video frame by frame, so it is recorded live in standard quality. Do not minimize the window.', 'Ta przeglądarka nie potrafi tworzyć wideo klatka po klatce, więc trwa nagrywanie na żywo w standardowej jakości. Nie minimalizuj okna.', 'Этот браузер не умеет делать видео покадрово, поэтому идёт запись вживую в обычном качестве. Не сворачивай окно.', 'Acest browser nu poate crea videoul cadru cu cadru, așa că se înregistrează live la calitate standard. Nu minimiza fereastra.'],
+    ['Запис перервано, бо вікно згорнули. Запусти ще раз.', 'Recording stopped because the window was minimized. Start it again.', 'Nagrywanie przerwano, bo okno zostało zminimalizowane. Uruchom ponownie.', 'Запись прервана, потому что окно свернули. Запусти ещё раз.', 'Înregistrarea s-a întrerupt pentru că fereastra a fost minimizată. Pornește din nou.'],
+    ['Не вистачило пам\'яті. Вибери 720p або коротший шматок.', 'Not enough memory. Choose 720p or a shorter excerpt.', 'Zabrakło pamięci. Wybierz 720p albo krótszy fragment.', 'Не хватило памяти. Выбери 720p или кусок покороче.', 'Memorie insuficientă. Alege 720p sau un fragment mai scurt.'],
+    ['Не вдалося зробити відео:', 'Could not make the video:', 'Nie udało się zrobić wideo:', 'Не удалось сделать видео:', 'Nu s-a putut crea videoul:'],
+    ['Спробуй 720p або 30 кадрів/с.', 'Try 720p or 30 fps.', 'Spróbuj 720p lub 30 kl./s.', 'Попробуй 720p или 30 кадров/с.', 'Încearcă 720p sau 30 cadre/s.'],
     ['Експорт…', 'Exporting…', 'Eksport…', 'Экспорт…', 'Se exportă…'],
     ['Де різати', 'Where to cut', 'Gdzie ciąć', 'Где резать', 'Unde tăiem'],
     ['Удари в звуці', 'Beats in audio', 'Uderzenia w dźwięku', 'Удары в звуке', 'Bătăi în sunet'],
-    ['Рівна сітка BPM', 'Even BPM grid', 'Równa siatka BPM', 'Ровная сетка BPM', 'Grilă BPM egală'],
+    ['У біт', 'On the beat', 'W bit', 'В бит', 'Pe beat'],
+    ['Посунути біт', 'Shift the beat', 'Przesuń bit', 'Сдвинуть бит', 'Mută beatul'],
+    ['Якщо програма рахує не з того удару, посунь зміну кадрів на пів удару', 'If the app counts from the wrong beat, move the cuts by half a beat', 'Jeśli program liczy od złego uderzenia, przesuń cięcia o pół uderzenia', 'Если программа считает не с того удара, сдвинь смену кадров на полудара', 'Dacă programul numără de la bătaia greșită, mută tăieturile cu o jumătate de bătaie'],
+    ['На пів удару раніше', 'Half a beat earlier', 'O pół uderzenia wcześniej', 'На полудара раньше', 'Cu o jumătate de bătaie mai devreme'],
+    ['На пів удару пізніше', 'Half a beat later', 'O pół uderzenia później', 'На полудара позже', 'Cu o jumătate de bătaie mai târziu'],
+    ['Шукаю біт:', 'Finding the beat:', 'Szukam bitu:', 'Ищу бит:', 'Caut beatul:'],
     ['Зміна кадру', 'Frame change', 'Zmiana klatki', 'Смена кадра', 'Schimbare cadru'],
-    ['Кожен', 'Every', 'Co', 'Каждый', 'Fiecare'],
+    ['Кожен', 'Every', 'Każde', 'Каждый', 'Fiecare'],
     ['Кожен 2-й', 'Every 2nd', 'Co 2.', 'Каждый 2-й', 'La al 2-lea'],
     ['Кожен 4-й', 'Every 4th', 'Co 4.', 'Каждый 4-й', 'La al 4-lea'],
     ['Кожен 8-й', 'Every 8th', 'Co 8.', 'Каждый 8-й', 'La al 8-lea'],
@@ -171,16 +195,20 @@
     ['Не вдалося розпакувати:', 'Could not unpack:', 'Nie udało się rozpakować:', 'Не удалось распаковать:', 'Nu s-a putut dezarhiva:'],
     ['У розпакованому архіві немає sd-cli.exe', 'There is no sd-cli.exe in the unpacked archive', 'W rozpakowanym archiwum nie ma sd-cli.exe', 'В распакованном архиве нет sd-cli.exe', 'Nu există sd-cli.exe în arhiva dezarhivată'],
     ['Не знайшов збірку для Windows у релізі', 'Could not find a Windows build in release', 'Nie znalazłem wersji dla Windows w wydaniu', 'Не нашёл сборку для Windows в релизе', 'Nu am găsit o versiune Windows în release'],
+    ['Не знайшов модель Q4 у', 'Could not find a Q4 model in', 'Nie znalazłem modelu Q4 w', 'Не нашёл модель Q4 в', 'Nu am găsit un model Q4 în'],
     ['Забагато перенаправлень', 'Too many redirects', 'Zbyt wiele przekierowań', 'Слишком много перенаправлений', 'Prea multe redirecționări'],
     ['Обірвалось завантаження', 'Download was interrupted', 'Pobieranie zostało przerwane', 'Оборвалась загрузка', 'Descărcarea s-a întrerupt'],
     ['натисни «Встановити» ще раз: докачає', 'press “Install” again: it will resume', 'naciśnij „Zainstaluj” ponownie: wznowi', 'нажми «Установить» ещё раз: докачает', 'apasă din nou „Instalează”: va continua']
   ];
-  const IDX = { uk: 0, en: 1, pl: 2, ru: 3, ro: 4 };
+  const IDX = Object.fromEntries(Object.keys(LANGS).map((l, i) => [l, i]));
+  // Names of the person's own files come wrapped in this invisible mark and are never translated
+  const MARK = '\u2063', KEPT = /(\u2063[^\u2063]*\u2063)/;
+  const keep = s => MARK + s + MARK;
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const maps = {}, regs = {};
   function build(l) {
     const i = IDX[l], m = new Map();
-    T.forEach(r => { if (!m.has(r[0])) m.set(r[0], r[i]); });
+    T.forEach(r => { if (!m.has(r[0])) m.set(r[0], r[i] ?? r[1]); });
     maps[l] = m;
     const keys = [...m.keys()].sort((a, b) => b.length - a.length);
     regs[l] = new RegExp('(?<![\\p{L}\\d])(?:' + keys.map(esc).join('|') + ')(?![\\p{L}\\d])', 'gu');
@@ -192,6 +220,7 @@
   if (!IDX.hasOwnProperty(lang)) lang = 'uk';
 
   function tr(s) {
+    if (s && s.includes(MARK)) return s.split(KEPT).map(p => p.startsWith(MARK) ? p.slice(1, -1) : tr(p)).join('');
     if (lang === 'uk' || !s || !/[А-Яа-яІіЇїЄєҐґ]/.test(s)) return s;
     const m = maps[lang], t = s.trim();
     if (m.has(t)) return s.replace(t, m.get(t));
@@ -252,6 +281,6 @@
     mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
     apply();
   }
-  window.I18N = { tr, setLang, get lang() { return lang; } };
+  window.I18N = { tr, keep, setLang, get lang() { return lang; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

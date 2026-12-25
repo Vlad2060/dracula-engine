@@ -2,6 +2,7 @@
    T(text, ...values) translates; put(element, text or function, ...values) also remembers it,
    so the text changes by itself when the language does. */
 {
+  // How to add a language: see the top of js/i18n.js
   const LANGS = { uk: 'Українська', en: 'English', pl: 'Polski', ru: 'Русский', ro: 'Moldovenească' };
   // [uk, en, pl, ru, ro]
   const ROWS = [
@@ -52,6 +53,14 @@
     ['Тряска', 'Shake', 'Trzęsienie', 'Тряска', 'Scuturare'],
     ['Глітч', 'Glitch', 'Glitch', 'Глитч', 'Glitch'],
     ['Вимкнути всі ефекти', 'Turn off all effects', 'Wyłącz wszystkie efekty', 'Выключить все эффекты', 'Oprește toate efectele'],
+    ['На що реагує картинка', 'What the picture reacts to', 'Na co reaguje obraz', 'На что реагирует картинка', 'La ce reacționează imaginea'],
+    ['Бас', 'Bass', 'Bas', 'Бас', 'Bas'],
+    ['Бас і клеп', 'Bass and claps', 'Bas i klaśnięcia', 'Бас и клэп', 'Bas și clap'],
+    ['Увесь звук', 'Whole sound', 'Cały dźwięk', 'Весь звук', 'Tot sunetul'],
+    ['Як рухається', 'How it moves', 'Jak się porusza', 'Как двигается', 'Cum se mișcă'],
+    ['Різко', 'Sharp', 'Ostro', 'Резко', 'Brusc'],
+    ['Звичайно', 'Normal', 'Normalnie', 'Обычно', 'Normal'],
+    ['Плавно', 'Smooth', 'Płynnie', 'Плавно', 'Lin'],
     ['Сила ударів', 'Beat strength', 'Siła uderzeń', 'Сила ударов', 'Puterea bătăilor'],
     ['Фон', 'Background', 'Tło', 'Фон', 'Fundal'],
     ['Чітка обкладинка', 'Sharp cover', 'Ostra okładka', 'Чёткая обложка', 'Copertă clară'],
@@ -94,6 +103,17 @@
     ['Перевір обкладинку.', 'Check the cover.', 'Sprawdź okładkę.', 'Проверь обложку.', 'Verifică coperta.'],
     ['Удари знайдено, шматок стоїть на дропі.', 'Beats found, the excerpt is set on the drop.', 'Uderzenia znalezione, fragment ustawiony na dropie.', 'Удары найдены, кусок стоит на дропе.', 'Bătăile au fost găsite, fragmentul e pe drop.'],
     ['Не вдалося прочитати цей файл. Спробуй MP3 або WAV.', 'Could not read this file. Try MP3 or WAV.', 'Nie udało się odczytać tego pliku. Spróbuj MP3 lub WAV.', 'Не удалось прочитать этот файл. Попробуй MP3 или WAV.', 'Fișierul nu a putut fi citit. Încearcă MP3 sau WAV.'],
+    ['Посилання на трек зі Spotify', 'Spotify track link', 'Link do utworu ze Spotify', 'Ссылка на трек из Spotify', 'Link către piesa din Spotify'],
+    ['Підставити', 'Fill in', 'Uzupełnij', 'Подставить', 'Completează'],
+    ['Зі Spotify беруться лише дані релізу, потрібен інтернет. Сам трек додай файлом.', 'Only the release details come from Spotify, and that needs internet. Add the track itself as a file.', 'Ze Spotify pobierane są tylko dane wydania i potrzebny jest internet. Sam utwór dodaj jako plik.', 'Из Spotify берутся только данные релиза, нужен интернет. Сам трек добавь файлом.', 'Din Spotify se iau doar datele lansării și e nevoie de internet. Piesa însăși adaug-o ca fișier.'],
+    ['Читаю дані зі Spotify…', 'Reading from Spotify…', 'Czytam dane ze Spotify…', 'Читаю данные из Spotify…', 'Citesc datele din Spotify…'],
+    ['Взято зі Spotify: {0}.', 'Taken from Spotify: {0}.', 'Pobrano ze Spotify: {0}.', 'Взято из Spotify: {0}.', 'Luat din Spotify: {0}.'],
+    ['Не вдалося взяти: {0}. Перевір і додай вручну.', 'Could not get: {0}. Check and add by hand.', 'Nie udało się pobrać: {0}. Sprawdź i dodaj ręcznie.', 'Не удалось взять: {0}. Проверь и добавь вручную.', 'Nu s-a putut lua: {0}. Verifică și adaugă manual.'],
+    ['Тепер додай сам трек файлом.', 'Now add the track itself as a file.', 'Teraz dodaj sam utwór jako plik.', 'Теперь добавь сам трек файлом.', 'Acum adaugă piesa însăși ca fișier.'],
+    ['Це не схоже на посилання на трек. У Spotify натисни «Поділитися», потім «Копіювати посилання на пісню».', 'This does not look like a track link. In Spotify press Share, then Copy Song Link.', 'To nie wygląda na link do utworu. W Spotify naciśnij „Udostępnij”, potem „Kopiuj link do utworu”.', 'Это не похоже на ссылку на трек. В Spotify нажми «Поделиться», затем «Копировать ссылку на трек».', 'Nu pare un link către o piesă. În Spotify apasă pe distribuire, apoi copiază linkul piesei.'],
+    ['Це посилання не на трек. Відкрий у Spotify сам трек і скопіюй його посилання.', 'This link is not to a track. Open the track itself in Spotify and copy its link.', 'Ten link nie prowadzi do utworu. Otwórz w Spotify sam utwór i skopiuj jego link.', 'Это ссылка не на трек. Открой в Spotify сам трек и скопируй его ссылку.', 'Linkul nu duce la o piesă. Deschide piesa în Spotify și copiază linkul ei.'],
+    ['Немає інтернету, тому Spotify недоступний. Впиши назву й артиста та додай обкладинку вручну.', 'No internet, so Spotify is unavailable. Type the title and artist and add the cover by hand.', 'Brak internetu, więc Spotify jest niedostępne. Wpisz tytuł i artystę i dodaj okładkę ręcznie.', 'Нет интернета, поэтому Spotify недоступен. Впиши название и артиста и добавь обложку вручную.', 'Nu e internet, deci Spotify nu e disponibil. Scrie titlul și artistul și adaugă coperta manual.'],
+    ['Spotify не віддав дані. Перевір посилання та інтернет або впиши все вручну.', 'Spotify did not return the details. Check the link and the internet, or type everything by hand.', 'Spotify nie zwróciło danych. Sprawdź link i internet albo wpisz wszystko ręcznie.', 'Spotify не отдал данные. Проверь ссылку и интернет или впиши всё вручную.', 'Spotify nu a trimis datele. Verifică linkul și internetul sau scrie totul manual.'],
     ['Обкладинка на місці.', 'The cover is in place.', 'Okładka na miejscu.', 'Обложка на месте.', 'Coperta e la locul ei.'],
     ['Не вдалося відкрити картинку. Спробуй JPG або PNG.', 'Could not open the picture. Try JPG or PNG.', 'Nie udało się otworzyć obrazka. Spróbuj JPG lub PNG.', 'Не удалось открыть картинку. Попробуй JPG или PNG.', 'Imaginea nu s-a putut deschide. Încearcă JPG sau PNG.'],
     ['Лого додано. Натисни «Грати», щоб побачити інтро.', 'Logo added. Press Play to see the intro.', 'Logo dodane. Naciśnij „Odtwórz”, aby zobaczyć intro.', 'Лого добавлено. Нажми «Играть», чтобы увидеть интро.', 'Logo adăugat. Apasă „Redă” ca să vezi introul.'],
@@ -103,14 +123,14 @@
     ['Цей застосунок не вміє зберігати файли. Відкрий сторінку в браузері.', 'This app cannot save files. Open the page in a browser.', 'Ta aplikacja nie potrafi zapisywać plików. Otwórz stronę w przeglądarce.', 'Это приложение не умеет сохранять файлы. Открой страницу в браузере.', 'Această aplicație nu poate salva fișiere. Deschide pagina în browser.'],
     ['Не вдалося зберегти. Спробуй ще раз.', 'Could not save. Try again.', 'Nie udało się zapisać. Spróbuj ponownie.', 'Не удалось сохранить. Попробуй ещё раз.', 'Nu s-a putut salva. Încearcă din nou.']
   ];
-  const IDX = { uk: 0, en: 1, pl: 2, ru: 3, ro: 4 }, MAP = new Map(ROWS.map(r => [r[0], r]));
+  const IDX = Object.fromEntries(Object.keys(LANGS).map((l, i) => [l, i])), MAP = new Map(ROWS.map(r => [r[0], r]));
   const ATTRS = ['aria-label', 'placeholder', 'title'];
   const inside = /^#in-(\w+)/.exec(location.hash);
   let lang = 'uk';
   if (inside) lang = inside[1]; else try { lang = localStorage.getItem('de-lang') || 'uk'; } catch (e) { }
-  if (!IDX[lang]) lang = 'uk';
+  if (!Object.hasOwn(IDX, lang)) lang = 'uk';
 
-  const T = (s, ...v) => (MAP.get(s)?.[IDX[lang]] ?? s).replace(/\{(\d)\}/g, (_, i) => v[i]);
+  const T = (s, ...v) => (MAP.get(s)?.[IDX[lang]] ?? MAP.get(s)?.[1] ?? s).replace(/\{(\d)\}/g, (_, i) => v[i]);
   const put = (el, s, ...v) => { const f = typeof s === 'function' ? s : () => T(s, ...v); el.textContent = f(); if (el.firstChild) el.firstChild._t = f; };
 
   /* finds the fixed texts of the page and shows everything in the current language */

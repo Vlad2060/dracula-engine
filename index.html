@@ -16,6 +16,7 @@
   </div>
   <button class="nav on" data-tab="edit">Монтаж</button>
   <button class="nav" data-tab="viz">Візуалізатор</button>
+  <button class="nav vip" data-tab="vip" data-no-i18n>Vizualizator VIP</button>
   <button class="nav" data-tab="ai">ШІ-картинки</button>
   <div class="grow"></div>
   <select id="langSel" class="txt lang-sel" data-no-i18n aria-label="Language"></select>
@@ -51,8 +52,8 @@
           <div class="row">
             <span class="lbl">Де різати</span>
             <div class="seg-btns" id="modeBtns">
-              <button data-mode="onset" class="on">Удари в звуці</button>
-              <button data-mode="grid">Рівна сітка BPM</button>
+              <button data-mode="beat" class="on">У біт</button>
+              <button data-mode="onset">Удари в звуці</button>
             </div>
           </div>
           <div class="row">
@@ -62,6 +63,13 @@
               <button data-every="2" class="on">Кожен 2-й</button>
               <button data-every="4">Кожен 4-й</button>
               <button data-every="8">Кожен 8-й</button>
+            </div>
+          </div>
+          <div class="row">
+            <span class="lbl" title="Якщо програма рахує не з того удару, посунь зміну кадрів на пів удару">Посунути біт</span>
+            <div class="seg-btns">
+              <button id="beatBack" aria-label="На пів удару раніше">◀ ½</button>
+              <button id="beatNext" aria-label="На пів удару пізніше">½ ▶</button>
             </div>
           </div>
           <div class="row">
@@ -82,6 +90,20 @@
               <button data-aspect="9:16" class="on">9:16</button>
               <button data-aspect="1:1">1:1</button>
               <button data-aspect="16:9">16:9</button>
+            </div>
+          </div>
+          <div class="row">
+            <span class="lbl">Якість відео</span>
+            <div class="seg-btns" id="qBtns">
+              <button data-q="1080" class="on">1080p</button>
+              <button data-q="720">720p, швидше</button>
+            </div>
+          </div>
+          <div class="row">
+            <span class="lbl">Частота кадрів</span>
+            <div class="seg-btns" id="fpsBtns">
+              <button data-fps="60" class="on">60 кадрів/с</button>
+              <button data-fps="30">30 кадрів/с, швидше</button>
             </div>
           </div>
           <div class="row">
@@ -156,6 +178,11 @@
     </div>
     <input type="file" id="inAudio" accept="audio/*" hidden>
     <input type="file" id="inMedia" accept="video/*,image/*" multiple hidden>
+  </section>
+
+  <!-- ============ VIZUALIZATOR VIP ============ -->
+  <section id="view-vip" class="view flush">
+    <iframe id="vipFrame" title="Vizualizator VIP"></iframe>
   </section>
 
   <!-- ============ VISUALIZER ============ -->
@@ -283,9 +310,11 @@
   </div>
 </div>
 
-<div id="progress" class="progress hidden"><div class="progress-box"><div id="progressTxt">Експорт…</div><div class="pbar"><i id="progressBar"></i></div><div class="muted">Не згортай вікно, поки йде запис</div></div></div>
+<div id="progress" class="progress hidden"><div class="progress-box"><div id="progressTxt">Експорт…</div><div class="pbar"><i id="progressBar"></i></div><div class="muted" id="progressNote">Не згортай вікно, поки йде запис</div><button class="btn" id="btnExportCancel">Скасувати</button></div></div>
 
 <script src="viz/save.js"></script>
+<script src="viz/react.js"></script>
+<script src="js/beat.js"></script>
 <script src="js/editor.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/app.js"></script>

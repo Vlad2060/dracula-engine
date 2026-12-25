@@ -102,7 +102,7 @@ async function install() {
       const info = await getJSON('https://huggingface.co/api/models/' + GGUF_REPO);
       const g = (info.siblings || []).map(s => s.rfilename).filter(n => /\.gguf$/i.test(n) && !/mmproj/i.test(n));
       const name = g.find(n => /Q4_K_M/i.test(n)) || g.find(n => /Q4_0/i.test(n)) || g.find(n => /Q4/i.test(n));
-      if (!name) throw new Error('У ' + GGUF_REPO + ' не знайшов Q4 модель');
+      if (!name) throw new Error('Не знайшов модель Q4 у ' + GGUF_REPO);
       await download('https://huggingface.co/' + GGUF_REPO + '/resolve/main/' + name.split('/').map(encodeURIComponent).join('/'), path.join(DIRS.mdl, 'flux-' + path.basename(name)), 'Модель FLUX.2 klein 4B');
     }
     if (!f.llm) await download(LLM_URL, path.join(DIRS.mdl, 'qwen3-4b-q4_k_m.gguf'), 'Текстовий кодувальник Qwen3-4B');

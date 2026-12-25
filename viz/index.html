@@ -41,6 +41,7 @@ input[type=color]{width:64px;height:46px;padding:3px;border:1px solid var(--line
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #lang{width:auto;margin-left:auto;min-height:44px}.inside header{display:none}.inside main{padding-top:16px}
 small{color:var(--mute);font-size:14px}
+.link{align-items:end}.link label{flex:1 1 200px}
 @media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.stage{position:static}#cv{max-height:56vh}}
 </style>
 </head>
@@ -70,6 +71,11 @@ small{color:var(--mute);font-size:14px}
       <span class="file"><span id="cName">Додати обкладинку</span><input type="file" id="cover" aria-label="Додати обкладинку" accept="image/*"></span>
     </div>
     <small>Обкладинка, назва й артисти підставляться самі, якщо вони записані у файлі треку.</small>
+    <div class="row link">
+      <label>Посилання на трек зі Spotify<input type="text" id="spLink" inputmode="url" placeholder="https://open.spotify.com/track/…" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <button id="spGo">Підставити</button>
+    </div>
+    <small>Зі Spotify беруться лише дані релізу, потрібен інтернет. Сам трек додай файлом.</small>
     <div class="two">
       <label>Назва<input type="text" id="title" maxlength="80" value="Назва треку" autocomplete="off"></label>
       <label>Артист<input type="text" id="artist" maxlength="80" value="Артист" autocomplete="off"></label>
@@ -93,6 +99,9 @@ small{color:var(--mute);font-size:14px}
     <label><span id="hLbl">Чутливість до ударів</span><input type="range" id="sens" min="1" max="5" step="1" value="3"></label>
   </section>
   <section><h2>Смуги</h2><div class="row" id="style"></div></section>
+  <section><h2>На що реагує картинка</h2><div class="row" id="on"></div>
+    <h2>Як рухається</h2><div class="row" id="smooth"></div>
+  </section>
   <section><h2>Ефекти</h2><div class="row" id="fx"></div>
     <div class="row"><button id="fxOff">Вимкнути всі ефекти</button></div>
     <label>Сила ударів<input type="range" id="power" min="0.2" max="2" step="0.1" value="1"></label>
@@ -110,22 +119,25 @@ small{color:var(--mute);font-size:14px}
 </div>
 </main>
 <script src="analysis.js"></script>
+<script src="react.js"></script>
 <script src="save.js"></script>
+<script src="spotify.js"></script>
 <script src="lang.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i), view=$('cv'), vg=view.getContext('2d',{alpha:false});
 /* cv is whatever is being drawn on: the light on-screen canvas, or the full-size one while a video is made */
 let cv=view,g=vg,side=540;
-const S={style:'around',ratio:'9:16',len:'30',q:'1080',fps:'60',intro:'on',bg:'sharp',fx:{zoom:1,blur:1,shock:1,flash:1,dust:1,wave:0,shake:0,glitch:0}};
+const S={style:'around',ratio:'9:16',len:'30',q:'1080',fps:'60',intro:'on',bg:'sharp',on:'bass',smooth:'mid',fx:{zoom:1,blur:1,shock:1,flash:1,dust:1,wave:0,shake:0,glitch:0}};
 const FIELDS=['title','artist','label','power','sens','color','font'];
 const OPTS={style:[['around','Навколо квадрата'],['bottom','Знизу'],['none','Без смуг']],
   intro:[['on','З інтро'],['off','Без інтро']],bg:[['sharp','Чітка обкладинка'],['soft','Розмита']],
+  on:[['bass','Бас'],['beat','Бас і клеп'],['full','Увесь звук']],smooth:[['sharp','Різко'],['mid','Звичайно'],['soft','Плавно']],
   ratio:[['9:16','9:16'],['1:1','1:1'],['16:9','16:9']],q:[['1080','1080p'],['720','720p, швидше']],fps:[['60','60 кадрів'],['30','30 кадрів, швидше']],
   len:[['10','10 с'],['15','15 с'],['30','30 с'],['60','60 с'],['all','Весь трек']],
   fx:[['zoom','Зум'],['blur','Розмиття'],['shock','Ударна хвиля'],['flash','Спалах'],['dust','Іскри'],['wave','Хвиля'],['shake','Тряска'],['glitch','Глітч']]};
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let ac,out,fade,dest,src=null,buf=null,A=null,hits=[],sums=[],reveal=0,land0=.5,peaks=[],t0=0,rec=null,chunks=[],blob=null,ext='mp4',cancel=false,lock=null,busy=false,dirty=true,logo=null;
+let ac,out,fade,dest,src=null,buf=null,A=null,hits=[],levels=null,R=null,reveal=0,land0=.5,peaks=[],t0=0,rec=null,chunks=[],blob=null,ext='mp4',cancel=false,lock=null,busy=false,dirty=true,logo=null;
 const N=48,bands=new Float32Array(N);
 
 const say=(t,bad,...v)=>{put($('msg'),t,...v);$('msg').className=bad?'bad':''};
@@ -135,7 +147,7 @@ const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const state=()=>({S,f:Object.fromEntries(FIELDS.map(i=>[i,$(i).value]))});
 const keep=()=>{try{localStorage.setItem('de-viz',JSON.stringify(state()))}catch(e){}window.claude?.hot?.snapshot?.(state)};
 function restore(d){if(!d?.S)return;
-  for(const k of['style','ratio','len','q','fps','intro','bg'])if(OPTS[k].some(o=>o[0]===d.S[k]))S[k]=d.S[k];
+  for(const k of['style','ratio','len','q','fps','intro','bg','on','smooth'])if(OPTS[k].some(o=>o[0]===d.S[k]))S[k]=d.S[k];
   for(const k in S.fx)if(d.S.fx?.[k]!=null)S.fx[k]=d.S.fx[k]?1:0;
   for(const i of FIELDS)if(d.f?.[i]!=null){$(i).value=d.f[i];if(i==='font'&&!$(i).value)$(i).value='Oswald'}}
 
@@ -144,7 +156,7 @@ function buttons(){for(const k in OPTS){$(k).innerHTML=OPTS[k].map(([v,l])=>`<bu
   $(k).onclick=e=>{const v=e.target.dataset.v;if(!v||rec)return;
     if(k==='fx')S.fx[v]=S.fx[v]?0:1;else S[k]=v;
     for(const b of $(k).children)b.setAttribute('aria-pressed',k==='fx'?!!S.fx[b.dataset.v]:S[k]===b.dataset.v);
-    if(k==='ratio')size();if(k==='len'||k==='intro'){if(k==='intro'&&buf)toDrop();range();if(src)start()}dirty=true;keep()}}}
+    if(k==='ratio')size();if(k==='on'||k==='smooth')pick();if(k==='len'||k==='intro'){if(k==='intro'&&buf)toDrop();range();if(src)start()}dirty=true;keep()}}}
 function full(c,s){const[a,b]=S.ratio.split(':').map(Number),m=Math.min(a,b);c.width=Math.round(s*a/m/2)*2;c.height=Math.round(s*b/m/2)*2}
 function size(){full(view,self.RENDER?+S.q:side);dirty=true}
 
@@ -183,7 +195,8 @@ const cl=v=>Math.max(0,Math.min(1,v)),sm=(v,a,b)=>{v=cl((v-a)/(b-a));return v*v*
 function words(str,y,px,w,fam,col,W){let p=px;g.textAlign='center';g.textBaseline='middle';if(fam==='Oswald')str=str.toUpperCase();do{g.font=`${w} ${p}px ${fam}, sans-serif`;p*=.94}while(g.measureText(str).width>W*.88&&p>10);g.fillStyle=col;g.fillText(str,W/2,y)}
 /* index of the last hit at or before track time x */
 function last(x){let a=0,b=hits.length;while(a<b){const m=a+b>>1;hits[m].t<=x?a=m+1:b=m}return a-1}
-function pulse(x){const i=last(x+.006);let v=0;for(let k=i;k>=0&&k>i-3;k--){const h=hits[k],gap=(hits[k+1]?.t??h.t+1)-h.t,tau=Math.max(.06,Math.min(.15,gap*.36));v=Math.max(v,h.s*Math.exp(-Math.max(0,x-h.t)/tau))}return{v,i}}
+/* v: how hard the sound hits at this moment (react.js); i: the last found hit, only for the ring that each hit sends out */
+const pulse=x=>({v:Math.min(1.1,R.at(x)),i:last(x+.006)});
 /* costly things (glow, shadow, shading, scaled cover, lettering) are painted once and then only stamped */
 const kit={key:'',txt:''};
 function prepare(W,H,u,cy,base,col){const key=[W,H,col,S.bg].join();if(kit.key===key)return;kit.key=key;kit.txt='';
@@ -204,17 +217,17 @@ function zoomBlur(k,n,a){const W=cv.width,H=cv.height,s=kit.soft,x=kit.sg,w=s.wi
 function scene(t,x,age){
   const W=cv.width,H=cv.height,u=Math.min(W,H)/1080,col=$('color').value,P=+$('power').value,F=S.fx,tall=H>W,wide=W>H;
   const p=A?pulse(x):{v:.25,i:-1},e=Math.min(1.4,p.v*P),cx=W/2,cy=H*(tall?.42:.42),base=(tall?330:250)*u,h=base*(1+(F.zoom?.13*e:0));
-  if(A){const f=Math.max(0,Math.min(A.frames-1.001,x*A.fps)),i=f|0,m=f-i,j=Math.min(A.frames-1,i+1);for(let b=0;b<N;b++)bands[b]=(A.bands[i*N+b]*(1-m)+A.bands[j*N+b]*m)/255*(.62+.38*Math.min(1,p.v))}
+  if(A){const f=Math.max(0,Math.min(A.frames-1.001,x*A.fps)),i=f|0,m=f-i,j=Math.min(A.frames-1,i+1);for(let b=0;b<N;b++)bands[b]=(A.bands[i*N+b]*(1-m)+A.bands[j*N+b]*m)/255}
   else for(let b=0;b<N;b++)bands[b]=.25+.2*Math.sin(b*.5);
   prepare(W,H,u,cy,base,col);
   const land=age>=0?.6*Math.exp(-age/.1):.6;
   g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';
-  let sx=0,sy=0;if(F.shake&&p.i>=0){const d=x-hits[p.i].t,a=hash(p.i)*6.283,k=30*u*e*Math.cos(d*62);sx=Math.cos(a)*k;sy=Math.sin(a)*k;g.translate(sx,sy)}
+  let sx=0,sy=0;if(F.shake){const k=26*u*e*e;sx=k*Math.sin(x*83);sy=k*Math.cos(x*67);g.translate(sx,sy)}
   const sharp=S.bg==='sharp',bs=Math.max(W,H)*(1.1+(F.zoom?.07*e:0)+land*.25);g.imageSmoothingQuality='high';g.drawImage(kit.back,cx-bs/2,H/2-bs/2,bs,bs);
   g.fillStyle=`rgba(5,3,7,${(sharp?.62:.4)-.14*Math.min(1,e)})`;g.fillRect(-90*u,-90*u,W+180*u,H+180*u);
   g.globalAlpha=.16+.42*Math.min(1,e);g.drawImage(kit.glow,cx-base*2.5,cy-base*2.5,base*5,base*5);g.globalAlpha=1;
   g.drawImage(kit.shade,-90*u,cy+base,W+180*u,H-cy-base+90*u);
-  if(F.dust){const run=t*.03+(p.i>=0?(sums[p.i-1]||0)+hits[p.i].s*(1-Math.exp(-(x-hits[p.i].t)/.12)):0)*.028;g.fillStyle=col;for(let i=0;i<56;i++){const z=.35+hash(i+.5),y=1.04-((hash(i+9)+run*z)%1)*1.08,q=(2.4+z*4.6)*u;g.globalAlpha=(.22+.5*Math.min(1,e))*z*.8;g.fillRect(hash(i+77)*W-q/2,y*H-q/2,q,q)}g.globalAlpha=1}
+  if(F.dust){const run=t*.03+(A?R.sum(x)-R.sum(x-t):0)*.2;g.fillStyle=col;for(let i=0;i<56;i++){const z=.35+hash(i+.5),y=1.04-((hash(i+9)+run*z)%1)*1.08,q=(2.4+z*4.6)*u;g.globalAlpha=(.22+.5*Math.min(1,e))*z*.8;g.fillRect(hash(i+77)*W-q/2,y*H-q/2,q,q)}g.globalAlpha=1}
   g.lineCap='butt';g.lineJoin='miter';
   if(F.wave)for(const[wd,al,ph,m]of[[22,.18,0,1.1],[10,.4,1.4,-.8],[5,1,0,1]]){g.lineWidth=wd*u;g.strokeStyle=al<1?rgba(col,al):'#fff';g.beginPath();for(let i=0;i<=90;i++){const q=i/90,en=Math.sin(q*Math.PI),y=(Math.sin(q*15+t*2.2+ph)+.45*Math.sin(q*31-t*3.1+ph))*(.06+.5*Math.min(1.1,e))*base*m*(.3+.7*en);g[i?'lineTo':'moveTo'](q*W,cy+y)}g.stroke()}
   if(F.shock)for(let q=p.i;q>=0&&q>p.i-3;q--){const d=(x-hits[q].t)/.5;if(d<0||d>1||hits[q].s<.5)continue;const r=base*(1.02+1.5*(1-Math.pow(1-d,3)));g.lineWidth=(16*(1-d)+2)*u;g.strokeStyle=rgba(col,(1-d)*(1-d)*.85*hits[q].s*Math.min(1.2,P));g.strokeRect(cx-r,cy-r,2*r,2*r)}
@@ -229,7 +242,7 @@ function scene(t,x,age){
   const ty=cy+base*(tall?1.95:1.84);
   if(S.style==='bottom'){const w=Math.min(W*.86,1500*u),st=w/N,by=cy+base*(tall?1.62:1.42);for(let i=0;i<N;i++){const d=Math.abs(i-N/2+.5)-.5,a=6*u+bands[Math.min(N-1,Math.round(d*1.9))]*base*(tall?.4:.26);g.fillStyle=col;g.fillRect(cx-w/2+(i+.2)*st,by-a,st*.6,a);g.fillStyle=rgba(col,.3);g.fillRect(cx-w/2+(i+.2)*st,by+4*u,st*.6,a*.3)}}
   g.setTransform(1,0,0,1,0,0);
-  if(F.glitch&&p.i>=0&&hits[p.i].s>.55){const d=x-hits[p.i].t;if(d<.11)for(let i=0;i<7;i++){const n=p.i*31+i*7+Math.floor(d/.034)*3,y=hash(n)*H*.92|0,hh=(14+hash(n+1)*80)*u|0;g.drawImage(cv,0,y,W,hh,(hash(n+2)-.5)*170*u*e,y,W,hh)}}
+  if(F.glitch&&e>.6){for(let i=0;i<7;i++){const n=Math.floor(x/.034)*31+i*7,y=hash(n)*H*.92|0,hh=(14+hash(n+1)*80)*u|0;g.drawImage(cv,0,y,W,hh,(hash(n+2)-.5)*170*u*e,y,W,hh)}}
   if(land>.015)zoomBlur(land*.9,8,cl(land/.12));else if(F.blur&&e>.1)zoomBlur(.07*e,3,.8*cl((e-.1)/.45));
   const fl=(F.flash?.16*e*e:0)+(age>=0&&reveal>0?.55*Math.exp(-age/.06):0);if(fl>.01){g.globalCompositeOperation='lighter';g.fillStyle=`rgba(255,238,224,${Math.min(.6,fl)})`;g.fillRect(0,0,W,H);g.globalCompositeOperation='source-over'}
   /* words are drawn after the blur so they stay readable, but scale, shake and land together with the square */
@@ -272,7 +285,7 @@ const still=()=>{const l=clip(),h=hits.find(h=>h.t>l.s+(S.intro==='on'?reveal:0)
 function audio(){if(ac)return;ac=new(window.AudioContext||webkitAudioContext)();fade=ac.createGain();dest=ac.createMediaStreamDestination();fade.connect(ac.destination);fade.connect(dest)}
 function clip(){const D=buf?buf.duration:1,want=S.len==='all'?D:Math.min(+S.len,D),s=S.len==='all'?0:Math.min(+$('start').value,Math.max(0,D-want));return{s,d:want}}
 /* sensitivity picks how strong a hit must be; the opening ends on the best hit near 2.5 s */
-function pick(){if(!A)return;const min=[.8,.62,.44,.3,.16][$('sens').value-1];hits=A.hits.filter(h=>h.s>=min);sums=[];hits.reduce((s,h,i)=>sums[i]=s+h.s,0);
+function pick(){if(!A)return;const min=[.8,.62,.44,.3,.16][$('sens').value-1];hits=A.hits.filter(h=>h.s>=min);R=follow(levels,{on:S.on,smooth:S.smooth,sens:+$('sens').value});
   const s=clip().s;let v=-1;reveal=Math.min(2.5,clip().d*.5);for(const h of hits){const d=h.t-s;if(d<1.9||d>3.4)continue;const w=h.s-.35*Math.abs(d-2.5)+(Math.abs(h.t-A.drop)<.02?1:0);if(w>v){v=w;reveal=d}}
   /* the logo slams into place on a hit too */
   land0=Math.min(.5,reveal*.3);v=-1;for(const h of hits){const d=h.t-s;if(d<.28||d>Math.min(.95,reveal-1))continue;if(h.s-.4*Math.abs(d-.5)>v){v=h.s-.4*Math.abs(d-.5);land0=d}}
@@ -286,7 +299,7 @@ function wave(){const c=$('wave'),r=devicePixelRatio||1,w=c.width=c.clientWidth*
 let loads=0;
 async function load(b){const my=++loads,n=b.length,m=new Float32Array(n);for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c),k=1/b.numberOfChannels;for(let i=0;i<n;i++)m[i]+=d[i]*k}
   const a=await analyseTrack(m,b.sampleRate,p=>{if(buf)say('Шукаю удари: {0}%',0,Math.round(p*100))});
-  if(my!==loads)return;buf=b;A=a;peaks=[];const k=140,s=Math.floor(n/k);for(let i=0;i<k;i++){let v=0;for(let j=0;j<s;j+=37)v=Math.max(v,Math.abs(m[i*s+j]));peaks.push(v)}toDrop();range()}
+  if(my!==loads)return;buf=b;A=a;levels=soundLevels(m,b.sampleRate);peaks=[];const k=140,s=Math.floor(n/k);for(let i=0;i<k;i++){let v=0;for(let j=0;j<s;j+=37)v=Math.max(v,Math.abs(m[i*s+j]));peaks.push(v)}toDrop();range()}
 function stop(){if(src){src.onended=null;try{src.stop()}catch(e){}src.disconnect();src=null}put($('play'),'Грати');$('bar').firstChild.style.width=0;dirty=true}
 async function start(){audio();if(ac.state!=='running')await ac.resume();if(!buf)await load(await demo());stop();const l=clip(),n=ac.createBufferSource();n.buffer=buf;n.connect(fade);t0=ac.currentTime+.06;
   const G=fade.gain;G.cancelScheduledValues(0);G.setValueAtTime(1,t0);if(l.d>3){G.setValueAtTime(1,t0+l.d-.8);G.linearRampToValueAtTime(0,t0+l.d)}
@@ -385,6 +398,20 @@ $('track').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
     const own=touched.cover,got=await fill(f,me);if(me!==turn)return;say(()=>[T('Трек готовий.'),got.length&&T('Взято з файлу: {0}.',got.map(k=>T(k)).join(', ')),!own&&!got.includes('обкладинку')&&T('Перевір обкладинку.'),T('Удари знайдено, шматок стоїть на дропі.')].filter(Boolean).join(' '))}
   catch(x){if(me===turn)say('Не вдалося прочитати цей файл. Спробуй MP3 або WAV.',1)}};
 $('cover').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)setCover(f).then(()=>{touched.cover=1;say('Обкладинка на місці.')},()=>say('Не вдалося відкрити картинку. Спробуй JPG або PNG.',1))};
+/* a Spotify link fills the same fields; what it gave wins over the tags of the next file, like typed text does */
+const SP_BAD={link:'Це не схоже на посилання на трек. У Spotify натисни «Поділитися», потім «Копіювати посилання на пісню».',kind:'Це посилання не на трек. Відкрий у Spotify сам трек і скопіюй його посилання.',
+  offline:'Немає інтернету, тому Spotify недоступний. Впиши назву й артиста та додай обкладинку вручну.',spotify:'Spotify не віддав дані. Перевір посилання та інтернет або впиши все вручну.'};
+let asks=0,asked='';
+async function fromSpotify(){const link=$('spLink').value,my=++asks;asked=spotifyId(link);say('Читаю дані зі Spotify…');
+  let d;try{d=await spotifyTrack(link)}catch(e){if(my===asks&&!rec)say(SP_BAD[e.code]||SP_BAD.spotify,1);return}
+  if(my!==asks||rec)return;
+  const got=[],no=[];
+  for(const[k,l]of[['title','назву'],['artist','артистів']])if(d[k]){$(k).value=d[k].trim().slice(0,80);touched[k]=1;got.push(l)}else no.push(l);
+  try{await setCover(d.cover);touched.cover=1;got.push('обкладинку')}catch(e){no.push('обкладинку')}
+  makeCard();dirty=true;keep();if(my!==asks||rec)return;
+  say(()=>[T('Взято зі Spotify: {0}.',got.map(k=>T(k)).join(', ')),no.length&&T('Не вдалося взяти: {0}. Перевір і додай вручну.',no.map(k=>T(k)).join(', ')),!turn&&T('Тепер додай сам трек файлом.')].filter(Boolean).join(' '))}
+$('spGo').onclick=fromSpotify;$('spLink').onkeydown=e=>{if(e.key==='Enter')fromSpotify()};
+$('spLink').oninput=()=>{const id=spotifyId($('spLink').value);if(id&&id!==asked)fromSpotify();else if(!id)asked=''};
 $('start').oninput=range;$('sens').oninput=()=>{range();keep()};
 $('fxOff').onclick=()=>{if(rec)return;for(const k in S.fx)S.fx[k]=0;for(const b of $('fx').children)b.setAttribute('aria-pressed',false);dirty=true;keep()};
 /* label logo: kept on this device so it is there next time */

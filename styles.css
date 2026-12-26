@@ -138,6 +138,9 @@ input[type=range] { accent-color: var(--red); width: 200px; }
 .ai-left, .ai-right { display: flex; flex-direction: column; gap: 12px; }
 .refs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .ref { height: 110px; border-radius: 12px; border: 1px dashed var(--line); background: var(--soft) center / cover no-repeat; color: var(--muted); display: flex; align-items: center; justify-content: center; }
+.ref-box { position: relative; display: grid; }
+.ref-del { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: rgba(14,12,17,.85); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+.ref-del:hover { background: var(--red); }
 .tiers { display: flex; flex-direction: column; gap: 8px; }
 .tier { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--soft); }
 .tier.on { border-color: var(--red-hi); box-shadow: 0 0 0 1px var(--red-hi) inset; }
@@ -178,6 +181,11 @@ input[type=range] { accent-color: var(--red); width: 200px; }
 .ai-install { border-color: var(--red); display: flex; flex-direction: column; gap: 12px; }
 .ai-inst-top { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
 .ai-inst-btns { display: flex; gap: 8px; }
+.ai-where { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ai-where .lbl { width: auto; }
+.ai-how { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.ai-keys { display: flex; gap: 8px; flex-wrap: wrap; }
+.ai-keys .txt { flex: 1 1 220px; min-height: 40px; }
 .ai-steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
 .ai-steps li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); font-size: 13.5px; }
 .ai-steps li i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--muted); flex: none; }

@@ -16,7 +16,7 @@
     "appId": "com.draculaengine.app",
     "productName": "Dracula Engine",
     "directories": { "output": "dist" },
-    "files": [ "main.js", "preload.js", "ai-backend.js", "index.html", "styles.css", "js/**/*", "viz/**/*", "cover/**/*" ],
+    "files": [ "main.js", "preload.js", "ai-backend.js", "ai-online.js", "index.html", "styles.css", "js/**/*", "viz/**/*", "cover/**/*" ],
     "win": { "target": "nsis" }
   }
 }

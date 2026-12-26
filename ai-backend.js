@@ -1,9 +1,11 @@
-// Offline AI images: installs stable-diffusion.cpp + FLUX.2 klein 4B (GGUF) and runs it. Everything stays on this PC.
-const { app, ipcMain, shell } = require('electron');
+// AI images. Offline: installs stable-diffusion.cpp + FLUX.2 klein 4B (GGUF) and runs it, everything stays on this PC.
+// Online (ai-online.js): the same model on Cloudflare, for computers whose graphics card is too weak.
+const { app, ipcMain, shell, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const https = require('https');
 const { spawn, execFile } = require('child_process');
+const online = require('./ai-online');
 
 const ROOT = process.env.DRACULA_AI_DIR || (app.isPackaged ? path.join(app.getPath('userData'), 'ai') : path.join(__dirname, 'ai'));
 const DIRS = { rt: path.join(ROOT, 'runtime'), mdl: path.join(ROOT, 'models'), out: path.join(ROOT, 'out'), tmp: path.join(ROOT, 'tmp') };
@@ -75,7 +77,7 @@ const files = () => ({ exe: exePath(), diff: modelFile('flux-'), llm: modelFile(
 
 function status() {
   const f = files();
-  return { installed: !!(f.exe && f.diff && f.llm && f.vae), parts: { runtime: !!f.exe, diffusion: !!f.diff, llm: !!f.llm, vae: !!f.vae }, dir: ROOT, installing };
+  return { installed: !!(f.exe && f.diff && f.llm && f.vae), parts: { runtime: !!f.exe, diffusion: !!f.diff, llm: !!f.llm, vae: !!f.vae }, dir: ROOT, installing, online: online.ready(), level: savedLevel() };
 }
 
 async function install() {
@@ -115,39 +117,82 @@ async function install() {
   } finally { installing = false; }
 }
 
-function dataUrlToFile(u, name) {
-  const m = /^data:image\/\w+;base64,(.*)$/.exec(u || ''); if (!m) return null;
-  const p = path.join(DIRS.tmp, name); fs.writeFileSync(p, Buffer.from(m[1], 'base64')); return p;
+// Steps to take when the graphics card runs out of memory, from the usual run to the most sparing one
+const LEVELS = [
+  { scale: 1, refMax: 768, args: [] },
+  { scale: 1, refMax: 512, args: ['--max-vram', '-1', '--segmented-compute', 'on'] },      // run the model in parts, leave 1 GB free
+  { scale: 2 / 3, refMax: 384, args: ['--max-vram', '2', '--segmented-compute', 'on'] },   // the same within 2 GB, smaller picture
+  { scale: 2 / 3, refMax: 384, args: ['--backend', 'cpu'] }                                // no graphics card at all, slow
+];
+const NO_MEMORY = /OutOf(Device|Host|Pool)?Memory|out of memory|DeviceLost|alloc\w*( \w+){0,3} failed|failed to alloc|not enough (memory|vram)/i;
+const levelFile = () => path.join(ROOT, 'level.json');
+// The step that worked last time, so a weak computer doesn't fail through the same steps on every picture
+function savedLevel() { try { return Math.max(0, Math.min(LEVELS.length - 1, JSON.parse(fs.readFileSync(levelFile(), 'utf8')).level | 0)); } catch (e) { return 0; } }
+function saveLevel(level) { try { fs.writeFileSync(levelFile(), JSON.stringify({ level })); } catch (e) { } }
+
+// An earlier installed generator may not know some options and would stop on them
+let known = null;
+const knownOptions = exe => known && known.exe === exe ? Promise.resolve(known.text) : new Promise(res =>
+  execFile(exe, ['--help'], { cwd: path.dirname(exe), windowsHide: true, timeout: 20000, maxBuffer: 4e6 }, (_e, so, se) => { known = { exe, text: String(so) + String(se) }; res(known.text); }));
+
+function refToFile(u, name, max) {
+  let im = nativeImage.createFromDataURL(u || ''); if (im.isEmpty()) return null;
+  const { width, height } = im.getSize(), k = max / Math.max(width, height);
+  if (k < 1) im = im.resize({ width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)), quality: 'best' });
+  const p = path.join(DIRS.tmp, name); fs.writeFileSync(p, im.toPNG()); return p;
 }
 
-function generate(o) {
+function run(f, o, lv, me) {
   return new Promise(resolve => {
-    const f = files();
-    if (!(f.exe && f.diff && f.llm && f.vae)) return resolve({ ok: false, error: 'ШІ ще не встановлено' });
-    if (job) return resolve({ ok: false, error: 'Вже малюю' });
-    mk();
     const out = path.join(DIRS.out, 'img-' + Date.now() + '.png');
-    const W = Math.max(256, Math.min(1536, Math.round((o.w || 768) / 64) * 64)), H = Math.max(256, Math.min(1536, Math.round((o.h || 768) / 64) * 64));
+    const side = v => Math.max(256, Math.min(1536, Math.round((v || 768) * lv.scale / 64) * 64));
     const args = ['--diffusion-model', f.diff, '--vae', f.vae, '--llm', f.llm, '-p', String(o.prompt || ''),
-      '--cfg-scale', '1.0', '--steps', String(o.steps || 4), '-W', String(W), '-H', String(H),
-      '--offload-to-cpu', '--vae-tiling', '-o', out];
+      '--cfg-scale', '1.0', '--steps', String(o.steps || 4), '-W', String(side(o.w)), '-H', String(side(o.h)),
+      '--offload-to-cpu', '--vae-tiling', ...lv.args, '-o', out];
     if (o.seed != null && o.seed !== '') args.push('-s', String(parseInt(o.seed, 10) || 0));
-    const refs = (o.refs || []).map((u, i) => dataUrlToFile(u, 'ref' + i + '.png')).filter(Boolean);
+    const refs = (o.refs || []).map((u, i) => refToFile(u, 'ref' + i + '.png', lv.refMax)).filter(Boolean);
     refs.forEach(r => args.push('-r', r));
     if (refs.length) args.push('--sampling-method', 'euler');
-    let log = '';
+    let log = '', noMemory = false;
     const ch = spawn(f.exe, args, { cwd: path.dirname(f.exe), windowsHide: true });
-    job = ch;
-    const feed = d => { const s = d.toString(); log = (log + s).slice(-4000); const line = s.trim().split(/\r?\n/).pop(); if (line) prog({ stage: 'gen', label: line.slice(0, 160) }); };
+    me.child = ch;
+    const feed = d => {
+      const s = d.toString(); log = (log + s).slice(-4000);
+      if (NO_MEMORY.test(log)) noMemory = true;
+      const line = s.trim().split(/\r?\n/).pop(); if (line) prog({ stage: 'gen', label: line.slice(0, 160) });
+    };
     ch.stdout.on('data', feed); ch.stderr.on('data', feed);
-    ch.on('error', e => { job = null; resolve({ ok: false, error: 'Не вдалося запустити: ' + e.message }); });
+    ch.on('error', e => resolve({ ok: false, error: 'Не вдалося запустити: ' + e.message }));
     ch.on('close', code => {
-      const cancelled = job === null; job = null;
-      if (cancelled) return resolve({ ok: false, error: 'Скасовано' });
       if (code === 0 && fs.existsSync(out)) return resolve({ ok: true, file: out, data: 'data:image/png;base64,' + fs.readFileSync(out).toString('base64') });
-      resolve({ ok: false, error: 'Генерація завершилась з кодом ' + code + '. ' + log.split(/\r?\n/).filter(Boolean).slice(-4).join(' | ') });
+      resolve({ ok: false, noMemory, error: 'Генерація завершилась з кодом ' + code + '. ' + log.split(/\r?\n/).filter(Boolean).slice(-4).join(' | ') });
     });
   });
+}
+
+async function generate(o) {
+  if (job) return { ok: false, error: 'Вже малюю' };
+  const me = job = { child: null, cancelled: false };
+  try {
+    mk();
+    if (o.online) return await online.generate(o, DIRS.out);
+    const f = files();
+    if (!(f.exe && f.diff && f.llm && f.vae)) return { ok: false, error: 'ШІ ще не встановлено' };
+    const help = await knownOptions(f.exe);
+    const from = savedLevel();
+    for (let i = from; i < LEVELS.length; i++) {
+      if (me.cancelled) return { ok: false, error: 'Скасовано' };
+      if (i > 0 && !LEVELS[i].args.filter(a => a.startsWith('--')).every(a => help.includes(a))) continue;
+      if (i > from) prog({ stage: 'retry', label: i === LEVELS.length - 1 ? 'Відеокарта не впоралась. Малюю на процесорі, це може тривати дуже довго…' : 'Відеокарті не вистачило пам\'яті. Пробую економніше…' });
+      const r = await run(f, o, LEVELS[i], me);
+      if (me.cancelled) return { ok: false, error: 'Скасовано' };
+      if (r.ok) { if (i !== from) saveLevel(i); return { ...r, level: i }; }
+      if (!r.noMemory) return r;
+    }
+    return { ok: false, error: 'Цьому комп\'ютеру не вистачає пам\'яті для малювання. Закрий ігри та браузер і спробуй ще раз або вибери «Через інтернет».' };
+  } catch (e) {
+    return { ok: false, error: String(e.message || e) };
+  } finally { job = null; }
 }
 
 function setup(w) {
@@ -156,7 +201,11 @@ function setup(w) {
   ipcMain.handle('ai-install', () => install());
   ipcMain.handle('ai-cancel-install', () => { cancelInstall = true; return true; });
   ipcMain.handle('ai-generate', (_e, o) => generate(o));
-  ipcMain.handle('ai-cancel', () => { const j = job; job = null; if (j) j.kill(); return true; });
+  ipcMain.handle('ai-cancel', () => { if (job) { job.cancelled = true; if (job.child) job.child.kill(); online.cancel(); } return true; });
+  ipcMain.handle('ai-full-size', () => { saveLevel(0); return true; });
+  ipcMain.handle('ai-online-save', (_e, o) => online.save(o));
+  ipcMain.handle('ai-online-forget', () => online.forget());
+  ipcMain.handle('ai-online-keys', () => { shell.openExternal(online.KEYS_PAGE); return true; });
   ipcMain.handle('ai-open-folder', () => { mk(); shell.openPath(DIRS.out); return true; });
   ipcMain.handle('ai-save', (_e, p) => { shell.showItemInFolder(p); return true; });
 }

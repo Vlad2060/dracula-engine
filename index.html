@@ -195,9 +195,35 @@
     <div class="ai-hero">
       <div>
         <h1>ШІ-кузня</h1>
-        <p class="muted">Малює обкладинки та кадри на твоєму комп'ютері. Інтернет потрібен лише для першого встановлення.</p>
+        <p class="muted">Малює обкладинки та кадри на твоєму комп'ютері або через інтернет, якщо відеокарта слабка.</p>
       </div>
       <span class="chip" id="aiState">Перевіряю…</span>
+    </div>
+
+    <div class="ai-where">
+      <span class="lbl">Де малювати</span>
+      <div class="seg-btns" id="aiWhere">
+        <button type="button" data-m="local" class="on">На комп'ютері</button>
+        <button type="button" data-m="online">Через інтернет</button>
+      </div>
+      <span class="muted" id="aiWhereTxt"></span>
+    </div>
+
+    <div id="aiOnline" class="ai-install panel hidden">
+      <b>Підключення Cloudflare</b>
+      <div class="muted">Малює та сама модель, але на серверах Cloudflare, тож відеокарта не потрібна. Кожному потрібен свій безкоштовний акаунт: його вистачає приблизно на 90 картинок на день.</div>
+      <ol class="ai-how">
+        <li>Відкрий Cloudflare, увійди або зареєструйся.</li>
+        <li>На сторінці Workers AI вибери «Use REST API» і створи токен («Create a Workers AI API Token»).</li>
+        <li>Скопіюй сюди Account ID і токен.</li>
+      </ol>
+      <div class="ai-keys">
+        <button class="btn" id="btnCfOpen">Відкрити Cloudflare</button>
+        <input id="cfAccount" class="txt" placeholder="Account ID" aria-label="Account ID" autocomplete="off" spellcheck="false">
+        <input id="cfToken" class="txt" type="password" placeholder="Токен" aria-label="Токен" autocomplete="off">
+        <button class="btn primary" id="btnCfSave">Перевірити й зберегти</button>
+      </div>
+      <div class="muted" id="cfTxt">Ключ зберігається лише на цьому комп'ютері. Нікому його не передавай.</div>
     </div>
 
     <div id="aiInstall" class="ai-install panel hidden">
@@ -235,7 +261,7 @@
               <button data-w="576" data-h="1024">9:16</button>
               <button data-w="1024" data-h="576">16:9</button>
             </div></div>
-          <div><span class="lbl">Якість</span>
+          <div id="aiQuality"><span class="lbl">Якість</span>
             <div class="seg-btns" id="aiSteps2">
               <button data-s="4" class="on">Швидко</button>
               <button data-s="8">Краще</button>
@@ -247,6 +273,8 @@
           <button class="btn hidden" id="btnStopDraw">Зупинити</button>
         </div>
         <div class="muted" id="aiGenTxt"></div>
+        <div class="muted hidden" id="aiSaving"><span>Економний режим: відеокарті бракує пам'яті, тому картинка може бути меншою.</span> <button type="button" class="btn sm" id="btnFullSize">Спробувати повний розмір</button></div>
+        <div class="muted hidden" id="aiCfOn"><span>Опис і референси надсилаються до Cloudflare.</span> <button type="button" class="btn sm" id="btnCfForget">Змінити ключ</button></div>
       </div>
 
       <div class="panel ai-right">

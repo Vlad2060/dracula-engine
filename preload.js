@@ -10,5 +10,9 @@ contextBridge.exposeInMainWorld('dracula', {
   aiCancel: () => ipcRenderer.invoke('ai-cancel'),
   aiOpenFolder: () => ipcRenderer.invoke('ai-open-folder'),
   aiReveal: p => ipcRenderer.invoke('ai-save', p),
+  aiFullSize: () => ipcRenderer.invoke('ai-full-size'),
+  aiOnlineSave: o => ipcRenderer.invoke('ai-online-save', o),
+  aiOnlineForget: () => ipcRenderer.invoke('ai-online-forget'),
+  aiOnlineKeys: () => ipcRenderer.invoke('ai-online-keys'),
   onAiProgress: cb => ipcRenderer.on('ai-progress', (_e, p) => cb(p))
 });
